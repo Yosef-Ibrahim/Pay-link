@@ -1,5 +1,6 @@
 .git
 .venv
+.venv313
 __pycache__
 .pytest_cache
 .ruff_cache
@@ -8,3 +9,6 @@ coverage.xml
 htmlcov
 tests
 docs
+.env
+.env.*
+!.env.example

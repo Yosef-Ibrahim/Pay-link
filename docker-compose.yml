@@ -2,13 +2,17 @@ services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_DB: paylink
-      POSTGRES_USER: paylink
-      POSTGRES_PASSWORD: paylink
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U paylink -d paylink"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -16,7 +20,7 @@ services:
   api:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://paylink:paylink@db:5432/paylink
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
     ports:
       - "8000:8000"
     depends_on:

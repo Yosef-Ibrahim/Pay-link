@@ -53,16 +53,13 @@ Acceptance criteria use Given/When/Then. Priorities reflect the student brief. S
 
 ## Non-functional requirements
 
-The Phase 2 tests/reports must measure these targets from the brief:
-
-| Quality | Measurable target | Verification evidence |
-|---|---|---|
-| Correctness | Zero double charges and zero negative balances in duplicate-request and concurrent-payment tests. | Automated idempotency and concurrent-wallet tests. |
-| Performance | Sustain 100 payments/second for 1 minute against mock billers. | Repeatable load-test report with configuration and results. |
-| Resilience | An outage at one biller does not prevent payments to other billers. | Integration test with one unavailable mock biller and a healthy second biller. |
-| Modifiability | Adding a biller changes only Biller Integration and configuration. | ElectroCo v2 change report/file diff plus a new-biller exercise. |
-| Auditability | 100% of money movements have an audit record with who, when, and why. | Database/integration assertion over all movement types. |
-| Testability | At least 70% line coverage on domain logic, measured in CI. | CI coverage report scoped to domain logic. |
+The six NFRs and their measurement methods are transcribed from the supplied
+requirements/design PDF in
+[`non-functional-requirements.md`](non-functional-requirements.md). That source
+states that the team must choose and measure at least six in Phase 1. Its
+assessment also makes clear that the current health-only skeleton cannot
+demonstrate the payment-related targets; the team must resolve timing with the
+instructor and must not present unrun measurements as results.
 
 ## Core business rules
 
@@ -83,26 +80,48 @@ The design source is [payment-state.mmd](design/payment-state.mmd). Allowed tran
 
 ## Ambiguities, AI questions, and team decisions
 
-During requirements analysis, the AI assistant raised several clarifying questions and highlighted potential ambiguities in the brief. Below are the questions, ambiguities, and the final team decisions:
+The supplied PDF's decision register distinguishes facts from recorded choices
+and unresolved questions. Use that register as the current source of truth;
+the previous draft incorrectly presented some AI-proposed answers as approved
+team decisions. No answer below is called a confirmed team decision unless the
+team records its approval.
 
-1. **Framework:** FastAPI is the team's selected framework, as agreed for this repository.
-2. **Architecture:** Start with a modular monolith in Phase 1/2; keep biller-specific protocol handling isolated inside the `Biller Integration` module.
-3. **Database:** Use PostgreSQL as the relational database for local development and Phase 1 Docker.
-4. **Currency and rounding:** Use exact `Decimal` monetary values in EGP (`NUMERIC(12, 2)` in PostgreSQL) and round half-up to two decimal places during fee calculations.
-5. **Refund scenarios (Failed vs. Completed payments):** The brief covers two distinct refund paths that the system supports separately:
-   * **Failed payment refund (FR-12 & Section 2.5):** Automatic release of held funds back to the customer's available wallet balance (`Failed -> Refunded`) when a biller rejects or fails a payment.
-   * **Completed payment refund (FR-27):** A manual customer refund request for an already `Completed` payment, which requires Support employee review and approval before crediting the wallet via a new ledger entry.
-6. **TopUpNet service scope:** As specified in Section 2.4 of the brief, `TopUpNet` is modeled explicitly as an asynchronous **mobile top-up** provider (not a utility biller), routed through the same unified payment lifecycle and callback handler (`FR-14`).
-7. **Verification and authentication:** Since the brief does not mandate a specific identity provider for Phase 1, the team will use JWT-based role authentication (`Customer`, `Agent`, `Support`, `Admin`) with simulated KYC verification upgrades (`FR-2`) in Phase 2.
-8. **Operational deployment:** Phase 1 covers local Docker Compose and GitHub Actions CI; automated local deployment and rollback scripts are scoped for Phase 2.
+### Facts and recorded choices
 
-### AI Clarifying Questions Log
-* **AI Question 1:** *"When an Agent pays on behalf of a customer (FR-17), is the payment deducted from the Agent's own float wallet or the Customer's wallet?"*
-  * **Decision:** The Agent collects cash from the customer and pays using the **Agent's pre-funded float wallet**; the 40% commission is credited to the Agent's wallet upon payment completion.
-* **AI Question 2:** *"Can multiple billers have active 0-fee promotions simultaneously, or only one biller at a time?"*
-  * **Decision:** Per Section 2.6, the promotion configuration supports **one active promoted biller** within a defined start and end date range.
-* **AI Question 3:** *"If a payment is in `Unknown` state and the nightly settlement file arrives before all 3 retries finish, which takes precedence?"*
-  * **Decision:** Settlement file reconciliation is authoritative; if the settlement file confirms the payment, it transitions immediately to `Completed` and pending retry jobs are cancelled.
+- The brief requires a modular monolith, not a microservices deployment. The
+  repository records the choice of a hexagonal modular monolith; see
+  [`architecture.md`](architecture.md) and
+  [`design/architecture.mmd`](design/architecture.mmd).
+- A known biller failure releases the hold (`Failed -> Refunded`). A refund
+  request for an already completed payment is a separate support-reviewed
+  request (FR-27).
+- TopUpNet is modeled as an asynchronous mobile top-up provider using the
+  common payment lifecycle and callback handling.
+- FastAPI and PostgreSQL are present in the repository; approval beyond that
+  repository state is not independently evidenced.
+- Exact decimal monetary values are required. `NUMERIC(12, 2)` and
+  half-up rounding are recorded implementation choices that require team
+  confirmation.
+
+### Open questions requiring team/instructor confirmation
+
+| ID | Question / conflict | Current safe requirement |
+|---|---|---|
+| Q-01 | The live timeout is 10 seconds, while the hard case uses a 12-second response. Which threshold governs transition to `Unknown`? | Keep timeout behavior configurable; do not claim a settled numeric threshold or mark its test complete. |
+| Q-02 | What happens when an idempotency key is reused with a different payload? What are key scope and retention? | Same-key/same-payload replay must be side-effect free. A different payload must not mutate the existing payment; exact response, scope, and retention remain unresolved. |
+| Q-03 | Which payment statuses/events count toward more than five payments in 60 seconds, and is the window rolling? | Enforce the threshold only after the counted event and window semantics are agreed. |
+| Q-04 | Can promotions overlap, how is the applicable promotion selected, are start/end boundaries inclusive, and which timezone applies? | Keep the chosen biller and configured start/end dates as stated; do not impose a global one-active-promotion restriction without confirmation. |
+| Q-05 | For agent-assisted payments, is the debit from the customer's wallet or an agent float wallet? | The 40% commission applies on completion; the funding source remains unresolved. |
+| Q-06 | How should support adjudicate a settlement file that says “paid” when PayLink says `Failed`? Does a settlement-confirmed payment override `Unknown` immediately? | Flag the `Failed`/paid contradiction for support and preserve evidence; do not silently alter payment state or ledger. `Unknown` precedence remains unresolved. |
+| Q-07 | Which authentication mechanism and exact role permissions are required? | Require authorization for protected actions; JWT is a proposal, not a brief-mandated or confirmed choice. |
+| Q-08 | Which CI/local deployment steps belong to Phase 1 versus Phase 2? | Track build, lint, test, coverage, image, and deployment evidence separately; hosted CI and deployment are not verified here. |
+| Q-09 | Are email notifications in scope? FR-22 lists SMS and push, while an earlier FR-23 draft listed SMS or email. | Retry every enabled channel consistently; do not claim email as required until confirmed. |
+
+### AI clarifying questions
+
+Previously recorded AI questions about agent funding, promotion overlap, and
+settlement precedence remain questions, not team decisions, until confirmed.
+See the AI prompt log and the supplied PDF's decision register.
 
 ## Phase 1 implementation status
 

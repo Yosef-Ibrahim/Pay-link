@@ -8,8 +8,10 @@ sequenceDiagram
     participant Adapter as Biller adapter
     participant Biller
     participant Notify as Notifications
+    participant Scheduler as Retry scheduler
+    participant Callback as Callback endpoint
 
-    Note over Payment,Wallet: Agent-assisted payments use the agent's pre-funded wallet and credit 40% of the service fee as commission.
+    Note over Payment,Wallet: Agent funding source remains unresolved (Q-05); the documented commission is 40% of the service fee on completion.
     Customer->>API: Inquire (service, customer inputs)
     API->>Adapter: Map inquiry to biller protocol
     Adapter->>Biller: Inquiry request
@@ -40,6 +42,41 @@ sequenceDiagram
         Payment-->>API: Refunded
     else Biller times out
         Adapter-->>Payment: Timeout
-        Payment-->>API: Unknown - keep funds held
+        Payment->>Payment: Transition SentToBiller -> Unknown
+        Payment->>Scheduler: Schedule status queries after 1, 5, and 15 minutes
+        Payment-->>API: Unknown; keep funds held
+        loop Retry until resolved or three scheduled status queries are exhausted
+            Scheduler->>Payment: Retry due
+            Payment->>Adapter: Query payment status
+            Adapter->>Biller: Status query
+            Biller-->>Adapter: Current status
+            Adapter-->>Payment: Normalized status
+            alt Biller confirms payment
+                Payment->>Wallet: Capture hold and ledger charge
+                Payment->>Payment: Transition Unknown -> Completed
+                Payment->>Notify: Queue completion messages
+            else Biller confirms payment failed
+                Payment->>Wallet: Release hold
+                Payment->>Payment: Transition Unknown -> Failed -> Refunded
+                Payment->>Notify: Queue failure messages
+            else Still unknown
+                Payment->>Payment: Remain Unknown; retain hold
+            end
+        end
+    end
+    opt Provider sends an asynchronous outcome
+        Biller-->>Callback: Payment outcome callback
+        Callback->>Payment: Apply callback once (idempotent)
+        alt Callback confirms payment
+            Payment->>Wallet: Capture hold and ledger charge
+            Payment->>Payment: Transition Unknown -> Completed
+            Payment->>Notify: Queue completion messages
+        else Callback confirms payment failed
+            Payment->>Wallet: Release hold
+            Payment->>Payment: Transition Unknown -> Failed -> Refunded
+            Payment->>Notify: Queue failure messages
+        else Duplicate or stale callback
+            Payment->>Payment: Ignore without additional ledger effects
+        end
     end
     API-->>Customer: Payment reference and state
