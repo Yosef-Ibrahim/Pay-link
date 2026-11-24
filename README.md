@@ -164,6 +164,7 @@ Pay-link/
 │   │   ├── architecture.mmd
 │   │   ├── database-er.mmd
 │   │   ├── domain-classes.mmd
+│   │   ├── completed-payment-refund-sequence.mmd
 │   │   ├── failed-payment-refund-sequence.mmd
 │   │   ├── pay-bill-sequence.mmd
 │   │   ├── payment-state.mmd
@@ -243,7 +244,7 @@ contain business interfaces or implementations.
 ### Requirements and design
 
 - `docs/requirements.md` contains the problem summary, stakeholders, 28 prioritized Given/When/Then user stories, business rules, and questions for the team to resolve. [`docs/non-functional-requirements.md`](docs/non-functional-requirements.md) contains the supplied PDF's six NFRs copied without changing their targets or measurement wording, plus a separate assessment.
-- `docs/design/*.mmd` contains editable Mermaid source for the use-case, domain-class, payment and refund sequences, payment state, and database ER diagrams. These are source files, not exported images.
+- `docs/design/*.mmd` contains editable Mermaid source for the use-case, domain-class, pay-bill and failed-payment sequences, completed-payment refund request, payment state, database ER, and architecture diagrams. These are source files, not exported images.
 - [`docs/design/architecture.mmd`](docs/design/architecture.mmd) is the editable hexagonal modular-monolith architecture diagram.
 - `docs/PayLink-Phase1-Requirements-Design.pdf` was replaced with the PDF supplied by the user and validated as a 17-page PDF. Course upload remains outstanding.
 - `docs/prompt-log.md` records historical model names as not recorded where there is no evidence, includes the model/tool inventory reported by the user, and records the current task. Historical model mapping and claimed first-answer corrections still need team verification.
@@ -259,7 +260,7 @@ contain business interfaces or implementations.
 - `tests/test_health.py` tests the health and readiness endpoints.
 - `tests/test_database.py` tests database-check success and failure; `tests/test_migrations.py` exercises the baseline migration cycle on temporary SQLite.
 - `tests/integration/` contains PostgreSQL-only integration tests. They have not yet been executed against a PostgreSQL server; see the PostgreSQL section in `PHASE1_FINAL_AUDIT_REPORT.md`.
-- `.github/workflows/ci.yml` defines separate quality, unit, PostgreSQL integration, and Docker-build jobs. Its push trigger currently covers `main` only, not every push required by the brief; local configuration checks passed, but no hosted run has been verified.
+- `.github/workflows/ci.yml` defines separate quality, unit, PostgreSQL integration, and Docker-build jobs. Pushes to all branches now trigger the workflow; pull requests targeting `main` and manual dispatch are also configured. The updated trigger still needs a successful hosted run on this branch.
 - `PHASE1_FINAL_AUDIT_REPORT.md` is the consolidated audit, testing record, evidence checklist, and remaining-task report.
 
 ## Database migrations
@@ -300,7 +301,7 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [ ] Protect `main`.
 - [ ] Require pull-request reviews before merging.
 - [ ] Require the CI workflow to pass before merging in branch protection settings.
-- [ ] Create issues for requirements, design, Docker, CI, and the prompt log.
+- [ ] Create issues for requirements, design, Docker, CI, and the prompt log. Existing closed issues #1 and #2 cover requirements and FastAPI setup; there are no design, Docker, CI, or prompt-log issues yet.
 - [X] Work on a feature branch and merge through a pull request.
 
 ### 2. Application setup
@@ -349,7 +350,9 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [X] Create the database ER diagram.
 - [X] Document the hexagonal modular-monolith architecture and add its editable diagram.
 - [X] Use editable Mermaid source files instead of screenshots.
-- [X] Review the diagrams against the requirements; align agent-payment relationships, ledger/audit foreign keys, refund cases, and failed-payment state transitions.
+- [X] Align the class and ER diagrams with settlement/reconciliation, attempts, idempotency, required inputs, and completed-payment refund requests; document pay-bill timeout/re-query/callback behavior.
+- [X] Add a separate sequence source for the support-reviewed refund request on a completed payment.
+- [ ] Parse and render every Mermaid source; the diagrams have not yet been rendered by a Mermaid tool.
 - [X] Record the documented incorrect AI diagram outputs and corrections in `docs/prompt-log.md` (team confirmation of their accuracy is still needed).
 
 ### 5. Docker foundation
@@ -376,13 +379,13 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 ### 6. CI pipeline
 
 - [X] Create `.github/workflows/ci.yml`.
-- [X] Configure the workflow for pushes and pull requests.
+- [X] Configure the workflow for every branch push and pull requests targeting `main`.
 - [X] Configure dependency installation.
 - [X] Configure Ruff linting and formatting checks.
 - [X] Configure automated API tests.
 - [X] Configure coverage reporting.
 - [X] Configure the Docker image build.
-- [ ] Confirm the hosted GitHub Actions workflow is green before creating the phase tag.
+- [ ] Confirm the hosted GitHub Actions workflow is green on this branch before creating the phase tag.
 
 ### 7. AI prompt log
 
@@ -398,10 +401,10 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 
 - [ ] Clone the repository into a clean folder.
 - [ ] Follow the setup commands in this README from that clean clone.
-- [ ] Verify Docker Compose starts the application and database.
+- [X] Verify Docker Compose starts the application and database locally (see the runtime evidence above; clean-clone acceptance remains pending).
 - [X] Verify the health endpoint returns a successful response in the automated API tests.
 - [ ] Verify the GitHub Actions pipeline passes.
-- [ ] Review every checklist item against the grading rubric (the rubric review is not complete).
+- [X] Review every checklist item against the grading rubric; remaining blockers are left unchecked below and detailed in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [X] Scan working-tree text files for likely credential and personal-data patterns; see the findings below.
 - [ ] Confirm no passwords or personal data are committed; the working-tree scan does not cover the full branch history. Local credentials must be supplied through environment variables and author identifiers still need team review.
 - [ ] Create and push the `phase-1` tag after all requirements are complete.
@@ -409,10 +412,10 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 
 ### Phase 1 acceptance criteria
 
-- [ ] A teammate can clone the repository and start it with Docker Compose.
-- [ ] The application, database, and health endpoint start successfully together.
+- [ ] A teammate can clone the repository into a clean folder and start it with Docker Compose.
+- [X] The application, database, and health endpoint have started successfully together in local Docker verification; repeat from a clean clone for acceptance.
 - [ ] An automated test runs locally and in CI.
-- [ ] CI builds, lints, tests, reports coverage, and builds the image successfully.
+- [ ] CI builds, lints, tests, reports coverage, and builds the image successfully on the current branch.
 - [X] Requirements contain at least 25 prioritized stories.
 - [X] At least 6 non-functional requirements are measurable.
 - [X] The design pack contains all required editable diagrams.

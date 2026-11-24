@@ -12,6 +12,7 @@ erDiagram
     PAYMENTS ||--o{ IDEMPOTENCY_RECORDS : deduplicates
     PAYMENTS ||--o{ NOTIFICATIONS : triggers
     PAYMENTS ||--o{ AUDIT_RECORDS : audits
+    PAYMENTS ||--o{ REFUND_REQUESTS : receives
     WALLETS ||--o{ AUDIT_RECORDS : audits
     SETTLEMENT_RUNS ||--o{ RECONCILIATION_ITEMS : produces
     PAYMENTS o|--o{ RECONCILIATION_ITEMS : compared
@@ -106,6 +107,15 @@ erDiagram
       string actor
       string reason
       datetime occurred_at
+    }
+    REFUND_REQUESTS {
+      uuid id PK
+      uuid payment_id FK
+      string reason
+      string status
+      datetime requested_at
+      datetime reviewed_at
+      string reviewed_by
     }
     SETTLEMENT_RUNS {
       uuid id PK

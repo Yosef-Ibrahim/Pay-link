@@ -41,6 +41,11 @@ classDiagram
       +Decimal maxAmount
       +inputSchema()
     }
+    class RequiredInput {
+      +UUID id
+      +String fieldName
+      +String dataType
+    }
     class FeeRule {
       +UUID id
       +FeeType type
@@ -51,6 +56,17 @@ classDiagram
       +inquire(request)
       +pay(request)
       +query(reference)
+    }
+    class PaymentAttempt {
+      +UUID id
+      +String billerReference
+      +String result
+      +DateTime attemptedAt
+    }
+    class IdempotencyRecord {
+      +UUID id
+      +String key
+      +String requestHash
     }
     class Notification {
       +UUID id
@@ -64,6 +80,24 @@ classDiagram
       +DateTime occurredAt
       +String reason
     }
+    class SettlementRun {
+      +UUID id
+      +String billerKey
+      +DateTime runDate
+      +String status
+    }
+    class ReconciliationItem {
+      +UUID id
+      +String difference
+    }
+    class RefundRequest {
+      +UUID id
+      +String reason
+      +RefundRequestStatus status
+      +DateTime requestedAt
+      +DateTime reviewedAt
+      +String reviewedBy
+    }
 
     Customer "1" --> "1" Wallet
     Agent "1" --> "1" Wallet
@@ -72,8 +106,14 @@ classDiagram
     Payment "*" --> "0..1" Agent : assisted by
     Payment "*" --> "1" BillerService
     Biller "1" --> "*" BillerService
+    BillerService "1" --> "*" RequiredInput
     Biller "1" --> "1" BillerAdapter
     BillerService "1" --> "*" FeeRule
+    Payment "1" --> "*" PaymentAttempt
+    Payment "1" --> "*" IdempotencyRecord
     Payment "1" --> "*" Notification
     Payment "1" --> "*" AuditRecord
     Wallet "1" --> "*" AuditRecord
+    SettlementRun "1" --> "*" ReconciliationItem
+    Payment "0..1" --> "*" ReconciliationItem
+    Payment "1" --> "*" RefundRequest

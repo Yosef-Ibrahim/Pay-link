@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor Customer
+    actor Support
+    participant API as PayLink API
+    participant Payment as Payment processor
+    participant Refund as Refund request
+    participant Wallet
+    participant Audit as Audit log
+    participant Notify as Notifications
+
+    Note over Payment,Refund: This support-reviewed request is separate from the Failed -> Refunded transition used when a biller refuses a payment.
+    Customer->>API: Request refund for completed payment
+    API->>Payment: Check payment state and refund eligibility
+    Payment-->>API: Completed and eligible
+    API->>Refund: Create Pending request with reason
+    Refund-->>API: Request reference
+    API-->>Customer: Request submitted for review
+
+    Support->>API: Review refund request
+    API->>Refund: Load request and payment
+    Refund-->>API: Pending request details
+    alt Support rejects request
+        API->>Refund: Record Rejected decision and reviewer
+        Refund->>Audit: Record rejection and reason
+        Refund->>Notify: Queue rejection notification
+        API-->>Support: Request rejected
+    else Support approves request
+        API->>Refund: Record Approved decision and reviewer
+        Refund->>Wallet: Credit approved refund amount
+        Wallet->>Wallet: Record refund ledger entry
+        Refund->>Audit: Record approval and wallet credit
+        Refund->>Notify: Queue approval notification
+        API-->>Support: Request approved
+    end

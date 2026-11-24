@@ -23,11 +23,12 @@ as open questions rather than approved decisions. Some execution, CI, and
 historical prompt-log findings below are time-specific; use current files and
 test output when determining current status.
 
-The current checkout is `feature/docker-foundation` at `90ded64`; the local
-branch has history, but no `phase-1` tag is present locally. The current rerun
-has **10 passed and 7 PostgreSQL integration tests skipped**, with Ruff lint
-and format checks passing. GitHub-hosted CI, branch protection, and a clean
-clone/tag acceptance run remain unverified.
+The current checkout is `feature/docker-foundation`; the local branch has
+history, but no `phase-1` tag is present locally. The current rerun has
+**10 passed and 7 PostgreSQL integration tests skipped**, with Ruff lint and
+format checks passing. The workflow push trigger has been corrected to run on
+all branches; hosted results for that change, branch protection, and a
+clean-clone/tag acceptance run remain unverified.
 
 ## 1. Executive summary
 
@@ -36,7 +37,7 @@ The official brief's 16-page source, [`PayLink Year Work Project - Student Brief
 That is not enough to claim Phase 1 acceptance:
 
 - At the time of the original audit, `docs/PayLink-Phase1-Requirements-Design.pdf` was plain text and failed parsing. It has since been replaced by the user-supplied 17-page PDF and parses successfully. Course upload remains unverified.
-- The workflow is statically parseable, but its push trigger is restricted to `main`; the brief requires a build/lint/test run on **every push**. A tag push is not directly covered by the current `branches: [main]` filter.
+- The workflow is statically parseable and its push trigger now covers all branches. A successful hosted run of the updated workflow on this branch is still required as evidence.
 - Docker runtime is now verified locally: the API and PostgreSQL containers build, start healthy, pass database/API checks, and retain migration state after a database restart. Hosted GitHub Actions, repository controls, the `phase-1` tag, and clean-clone acceptance remain unverified. PostgreSQL integration-suite, `gh`, and local Git checkout are unavailable; anonymous GitHub API calls returned 404 and the authenticated GitHub Actions MCP call failed.
 - The original audit recorded 9 passed and 7 PostgreSQL integration tests skipped. A current rerun passes **10 tests**, skips the same 7 PostgreSQL tests, and reports 100% coverage of only 29 skeleton statements. This does not satisfy the brief's payment-domain or NFR evidence.
 - The requirements and diagrams contain unresolved or conflicting decisions; Mermaid rendering was not performed because no Mermaid CLI/renderer is installed.
@@ -75,13 +76,13 @@ Section 4 places the complete system, six working business modules, three mock b
 
 | Technical requirement | Phase interpretation from Sections 3–4 | Current evidence |
 |---|---|---|
-| At least 10 relational tables and versioned migrations | Timing is not explicit in §3.4; Phase 2 working system implies schema implementation. Ask the instructor whether the table count is required on the Phase 1 tag. | ERD has 15 conceptual entities; baseline migration creates no business tables. |
+| At least 10 relational tables and versioned migrations | Timing is not explicit in §3.4; Phase 2 working system implies schema implementation. Ask the instructor whether the table count is required on the Phase 1 tag. | ERD has 16 conceptual entities; baseline migration creates no business tables. |
 | At least 20 REST/OpenAPI endpoints | Full API belongs with the Phase 2 working system; not listed as a Phase 1 deliverable in §4. | Two foundation routes only. |
 | One asynchronous payment/biller flow | Working flow/callback behavior is part of the Phase 2 system; the sequence/design can be prepared in Phase 1. | TopUpNet is documented as asynchronous; no implementation. |
 | Five design patterns | Explicitly a Phase 2 deliverable in §4. | No pattern implementation claimed. |
 | Adapter isolation for billers | Design constraint for future integrations; working adapters are Phase 2. | Adapter concept appears in the class diagram only. |
 | Dockerfile for runnable components and Compose with mocks | Phase 1 explicitly requires empty app + database; mock billers belong to the full Phase 2 system unless clarified otherwise. | API/db Compose services only. |
-| CI build/lint/test/coverage/image/deployment | Phase 1 explicitly requires build/lint/test on every push; coverage/images are additional configured checks. Local deployment/rollback is Phase 2 in §4. | Workflow has checks, but push filter is main-only; no hosted evidence. |
+| CI build/lint/test/coverage/image/deployment | Phase 1 explicitly requires build/lint/test on every push; coverage/images are additional configured checks. Local deployment/rollback is Phase 2 in §4. | Workflow now triggers on every branch push; updated hosted result is pending. |
 | Unit/integration tests and eight hard cases | A minimal CI test is Phase 1; the eight business hard-case tests are explicitly Phase 2. Generic API/database integration timing is not explicit. | Nine foundation tests pass; seven PostgreSQL cases skip. |
 
 ## 3. Requirements pack audit
@@ -119,31 +120,32 @@ This is good **requirements documentation**, not evidence that the behaviors hav
 | Resilience | Yes: outage at one biller does not stop another | Not measured; no biller integrations |
 | Modifiability | Yes: new biller only changes integration/configuration | Not measured; no adapter implementation/change exercise |
 | Auditability | Yes: 100% of movements with who/when/why | Not measured; no money movements |
-| Testability | Yes: at least 70% domain-logic line coverage in CI | Not measured; no domain logic; the 100% result is only 24 skeleton statements |
+| Testability | Yes: at least 70% domain-logic line coverage in CI | Not measured; no domain logic; the 100% result is only 29 skeleton statements |
 
 The targets and proposed measurement methods are useful. They must not be presented as measured results.
 
 ## 5. Design pack audit
 
-All six source files exist under `docs/design/` and use Mermaid diagram declarations. `mmdc`, `mermaid`, and a Mermaid renderer are unavailable. I reviewed the sources, but did **not** claim parser validation or actual rendering.
+All six required source files exist under `docs/design/`; the folder also contains an architecture diagram and a separate completed-payment refund sequence. `mmdc`, `mermaid`, and a Mermaid renderer are unavailable. I reviewed the source relationships, but did **not** claim parser validation or actual rendering.
 
 | Required diagram | Source | Content review | Syntax/render evidence |
 |---|---|---|---|
 | Use case | `docs/design/use-cases.mmd` | Actors cover customer, agent, support, admin, and biller; core catalog/payment/refund/support/reconciliation use cases are represented. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
-| Domain class | `docs/design/domain-classes.mmd` | Core customer, agent, wallet, ledger, payment, biller, fee, notification, and audit concepts appear. It omits classes represented in the ER (including settlement/reconciliation, attempts, idempotency, and required inputs) and an explicit completed-payment refund request. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
-| Pay a bill | `docs/design/pay-bill-sequence.mmd` | Covers inquiry, fee, fraud, hold, biller response, success/failure/timeout. It hard-codes an agent pre-funded-wallet choice that the current requirements text file calls unresolved; it does not show the TopUpNet callback/retry flow. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
-| Failed-payment refund | `docs/design/failed-payment-refund-sequence.mmd` | Shows a known refusal, hold release, failure/refunded transitions, audit, and notification. It correctly distinguishes FR-27's completed-payment request in a note, but does not model that separate approval flow. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
+| Domain class | `docs/design/domain-classes.mmd` | Now includes required inputs, attempts, idempotency, settlement/reconciliation, and completed-payment refund request concepts alongside the core domain classes. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
+| Pay a bill | `docs/design/pay-bill-sequence.mmd` | Covers inquiry, fee, fraud, hold, biller response, success/failure/timeout, scheduled re-queries, and an idempotent asynchronous callback. The agent-funding source remains explicitly unresolved. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
+| Failed-payment refund | `docs/design/failed-payment-refund-sequence.mmd` | Shows a known refusal, hold release, failure/refunded transitions, audit, and notification. FR-27's completed-payment review flow is separated into its own sequence source. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
+| Completed-payment refund request | `docs/design/completed-payment-refund-sequence.mmd` | Shows request creation, support approval/rejection, and ledger/audit/notification effects. It is an additional design source, not a replacement for the required failed-payment sequence. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
 | Payment state | `docs/design/payment-state.mmd` | The state transitions align with §2.5/§2.6: `Initiated`, `FundsHeld`, `SentToBiller`, `Completed`, `Rejected`, `Failed`, `Unknown`, and `Refunded`; final states are shown. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
-| Database ER | `docs/design/database-er.mmd` | Shows 15 conceptual entities, including attempts, idempotency, notifications, audit, settlement, and reconciliation. It is design only; current Alembic migration creates no business tables. Wallet owner IDs are polymorphic (`owner_type`/`owner_id`) without enforceable owner FKs in this diagram. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
+| Database ER | `docs/design/database-er.mmd` | Shows 16 conceptual entities, including attempts, idempotency, notifications, audit, settlement, reconciliation, and refund requests. It is design only; current Alembic migration creates no business tables. Wallet owner IDs are polymorphic (`owner_type`/`owner_id`) without enforceable owner FKs in this diagram. | Source present; renderer unavailable; parse/render NOT VERIFIED. |
 
 ### Cross-diagram and requirements consistency
 
-- The ER includes `SETTLEMENT_RUNS`, `RECONCILIATION_ITEMS`, `PAYMENT_ATTEMPTS`, `IDEMPOTENCY_RECORDS`, and `REQUIRED_INPUTS`, but the domain-class diagram omits them. `RefundRequest`/support approval is absent from both despite FR-27 and the use-case diagram.
-- The agent-funding note in `pay-bill-sequence.mmd` asserts an agent float wallet. The official brief does not specify the funding source, and the current submitted-text decision register calls it unresolved.
-- The payment state diagram and failed-refusal sequence broadly agree with the official lifecycle. The pay-bill sequence omits the late callback/re-query behavior needed to illustrate the asynchronous/Unknown flow.
+- The class and ER diagrams now include matching settlement/reconciliation, attempt, idempotency, required-input, and refund-request concepts. The additional completed-payment refund sequence shows the support-review flow without changing the original payment's final state.
+- The agent-funding note in `pay-bill-sequence.mmd` now identifies the funding source as unresolved rather than asserting an agent float wallet.
+- The payment state diagram, failed-refusal sequence, and updated pay-bill sequence document the known-failure, Unknown/re-query, and callback outcomes. Exact callback and refund-policy details still require team decisions where the requirements register is open.
 - The use-case diagram's actors are broadly consistent with stakeholders; it does not show a callback/settlement actor flow, which is not one of the six mandatory diagram types.
 
-These are design completeness/consistency issues, not evidence that Phase 2 behavior should already exist.
+Manual source review found no remaining mismatch among the specifically reconciled concepts. Mermaid parsing/rendering remains unverified, and the ERD's polymorphic wallet-owner link still has no direct owner foreign key.
 
 ### AI design corrections
 
@@ -169,30 +171,31 @@ The Docker CLI was not initially resolved by command name. A follow-up located D
 
 `.github/workflows/ci.yml` contains four jobs: quality (Ruff lint/format), unit tests/coverage, PostgreSQL 16 integration, and Docker build. The YAML parses and local static checks confirmed these jobs and triggers.
 
-**Phase 1 trigger defect:** the workflow has `push.branches: [main]` (and PRs targeting `main`). A push to a feature branch does not run it, contrary to the Phase 1 requirement for a test/build/lint workflow on every push. It also has no tag filter; a tag-push event is not directly covered by this main-branch-only trigger. The workflow file existing or parsing is not hosted execution evidence.
+**Trigger correction:** the workflow now has an unfiltered `push` trigger, so pushes to feature branches and tags also trigger CI. Pull requests targeting `main` and `workflow_dispatch` remain enabled. The updated trigger has passed local YAML parsing; hosted success on this branch remains to be verified.
 
-Local evidence: 9 unit tests pass; 7 PostgreSQL integration cases skip; Ruff passes; Docker Compose runtime passes locally (§23). No actual hosted run, logs, status on a commit, or green `phase-1` tag pipeline was observed.
+Current local evidence: **10 tests pass and 7 PostgreSQL integration cases skip**; Ruff lint/format pass. Docker Compose runtime passed in the prior recorded verification (§23), but Docker CLI is unavailable in the current shell. The latest hosted workflow run on `main` was successful, but the corrected workflow has not yet run on this branch.
 
 ## 8. GitHub repository delivery
 
 | Official requirement | Audit result |
 |---|---|
-| One private repository | NOT VERIFIED; anonymous REST returns 404, which cannot distinguish private from unavailable/wrong path |
+| One private repository | NOT VERIFIED; repository visibility is not exposed by the available read tools |
 | Instructor/TA access | NOT VERIFIED |
 | Protected `main` | NOT VERIFIED |
-| PR rules and another teammate review | NOT VERIFIED |
+| PR rules and another teammate review | PR #3–#8 were merged through PRs; required review settings are NOT VERIFIED |
 | Required status checks | NOT VERIFIED |
 | `phase-1` tag and target commit | NOT VERIFIED |
 | Required files included in tag | NOT VERIFIED |
-| Hosted workflow run/green status | NOT VERIFIED |
+| Hosted workflow run/green status | Latest `main` run #23 succeeded; no run exists for `feature/docker-foundation` because the previous trigger only covered `main`; updated all-push trigger is pending execution |
+| Requirements/design/Docker/CI/prompt-log issues | Issues #1 and #2 are closed (requirements and FastAPI setup); no issues exist yet for design, Docker, CI, or prompt log |
 
-Evidence limitations: the workspace has no `.git` checkout; `gh` is absent; GitHub Actions MCP calls failed with a parameter-header mismatch; unauthenticated API requests for the repository, workflows, tags, and referenced PRs returned 404. A read-only `git ls-remote` could not proceed because the credential prompt was unavailable/cancelled; it was not retried. No push, pull request, merge, or settings change was attempted.
+Evidence limitations: the current local Git checkout is available and the feature branch was previously pushed; `gh` is absent. The available GitHub integration can read PRs, issues, and Actions but does not expose branch-protection or repository visibility settings and does not provide issue creation. A direct `git ls-remote` attempt failed due a network connection error. No branch protection, staff access, or course upload was changed or verified.
 
-The README references `https://github.com/Yosef-Ibrahim/Pay-link.git` and PR #5/#6, but those local text references do not establish visibility, controls, reviews, tags, or run status.
+The repository has several merged PRs (#3–#8), but no PR is open for `feature/docker-foundation`; the current feature branch has not been merged into `main`.
 
 ## 9. Prompt log audit
 
-Before this audit, `docs/prompt-log.md` had nine entries; this audit appends a tenth factual entry. Entries contain the expected table fields and more than five records. The two claimed first-answer corrections are not verified: P-02 describes a requirements clarification and references PR #5 but lacks the first response; P-03 describes an ER correction but has no corroborating commit/PR accessible here. Team/tool details and historical dates cannot be independently checked from this workspace.
+`docs/prompt-log.md` contains fourteen entries and the user-reported AI model/tool inventory. The two claimed first-answer corrections are not verified: P-02 describes a requirements clarification and references PR #5 but lacks the first response; P-03 describes an ER correction but lacks the original AI answer. The team must confirm the details; do not mark the two-corrections requirement complete without that evidence.
 
 The earlier PDF export error remains in the historical prompt record; the new P-14 entry records that the supplied source PDF replaced the invalid artifact and was parsed successfully. The prompt log distinguishes user-reported model names from independently verified model-to-prompt history.
 
@@ -226,15 +229,15 @@ Commands executed in this audit:
 
 | Command/check | Result |
 |---|---|
-| `.venv313\Scripts\python.exe -m pytest tests -vv --cov=paylink --cov-report=term-missing -W error::ResourceWarning` | **9 passed, 7 skipped**, one non-failing Starlette/httpx deprecation warning |
-| `.venv313\Scripts\python.exe -m pytest tests\integration -vv` | **7 skipped** because `TEST_DATABASE_URL` is unset; zero PostgreSQL cases executed |
+| `.venv312\Scripts\python.exe -m pytest tests -vv --cov=paylink --cov-report=term-missing -W error::ResourceWarning` | **10 passed, 7 skipped**, one non-failing Starlette/httpx deprecation warning |
+| `.venv312\Scripts\python.exe -m pytest tests\integration -vv` | **7 skipped** because `TEST_DATABASE_URL` is unset; zero PostgreSQL cases executed |
 | `.venv313\Scripts\ruff.exe check .` | PASS |
-| `.venv313\Scripts\ruff.exe format --check .` | PASS; 26 files already formatted |
+| `.venv312\Scripts\ruff.exe format --check .` | PASS; 24 files already formatted |
 | `.venv313\Scripts\python.exe -m pip check` | PASS; no broken requirements |
 | `.venv313\Scripts\alembic.exe history` | PASS; baseline history found |
 | `.venv313\Scripts\alembic.exe upgrade head --sql` | PASS; offline PostgreSQL version-table SQL generated |
 
-Coverage was **100% of 24 measured statements in the Phase 1 skeleton**. It is not the Phase 2 target of 70% domain-logic coverage and must not be presented as such. Unit/API tests use mocks or SQLite. PostgreSQL integration tests exist and fail closed, but were skipped. Static Compose parsing is not a Docker runtime test. No hosted CI results were collected.
+The earlier audit measured **100% of 24 statements**; the current rerun measures **100% of 29 statements** in the Phase 1 skeleton. Neither number is the Phase 2 target of 70% domain-logic coverage. Unit/API tests use mocks or SQLite. PostgreSQL integration tests exist and fail closed, but were skipped. A prior local Docker runtime verification passed (§23); the current shell has no Docker CLI. The latest hosted main run passed, while the corrected all-push workflow is pending a branch run.
 
 ## 13. Clean-clone acceptance test
 
@@ -253,7 +256,7 @@ The official “done when” criterion—clone the `phase-1` tag, run Compose, s
 | P1-05 | Six editable design sources | Phase 1 | All six `.mmd` files exist | No Mermaid parser/renderer available | PARTIAL | Render all six; fix cross-diagram omissions |
 | P1-06 | Layered or hexagonal modular-monolith design | Design in Phase 1 | `docs/architecture.md` documents hexagonal style, layers, dependencies, and boundaries; editable component diagram exists | Static document review | PASS as architecture documentation | Team review/approval; implementation remains outside this design deliverable |
 | P1-07 | Dockerfile + Compose start empty API and database | Phase 1 | Dockerfile, API/db services, env-based configuration, health checks, named volume | Image build, both healthy services, PostgreSQL query/migration, endpoints, and volume persistence verified in §23 | PASS locally | Repeat from the intended clean `phase-1` tag and retain clone/CI evidence for P1-12 |
-| P1-08 | GitHub Actions builds, lints, and tests on every push | Phase 1 | Four jobs exist; `push` filter only includes `main` | YAML/static checks pass; no hosted run | PARTIAL; trigger does not meet every-push wording | Run on all required pushes and observe hosted success |
+| P1-08 | GitHub Actions builds, lints, and tests on every push | Phase 1 | Four jobs exist; unfiltered `push` trigger covers all branches | YAML/static checks pass; updated hosted run pending | PARTIAL; configuration fixed, execution evidence pending | Observe successful hosted jobs on this branch |
 | P1-09 | Protected `main`, PR rules, teammate review | Phase 1 | README describes intended workflow; no repository settings evidence | GitHub access unavailable | NOT VERIFIED | Verify settings, review records, and required checks |
 | P1-10 | Prompt log ≥5 entries, including 2 real wrong-first-answer/improved-prompt cases | Phase 1 | Fourteen entries now recorded; two historical cases remain claims | No source evidence for the original errors was inspected in this update | PARTIAL | Team confirms both and supplies source/prompt evidence |
 | P1-11 | Tag repository `phase-1`, containing deliverables | Phase 1 | Local checkout available; no local `phase-1` tag | Not verified remotely | NOT VERIFIED | Create tag only after deliverables and CI are ready; verify target and hosted visibility |
@@ -301,8 +304,8 @@ All rows below are requirements-pack items for Phase 1; working behavior belongs
 | Category | Maximum points | Evidence found | Status | Remaining work |
 |---|---:|---|---|---|
 | Requirements | 10 | 28 prioritized GWT stories, stakeholders, six NFR targets/methods, valid supplied PDF; decisions and measurements remain open | PARTIAL | Confirm decisions/NFR evidence expectations and upload PDF |
-| Diagrams | 10 | Six Mermaid sources; lifecycle broadly aligned; cross-diagram gaps; no render evidence | PARTIAL | Reconcile diagrams and verify render |
-| Docker and first CI | 5 | Docker build/runtime and local API/database checks pass; CI push only on `main`; hosted run unverified | PARTIAL | Correct trigger; execute clean-clone Docker/CI acceptance |
+| Diagrams | 10 | Six required Mermaid sources plus architecture and completed-refund sequences; related concepts manually aligned; no render evidence | PARTIAL | Parse/render every Mermaid source and retain evidence |
+| Docker and first CI | 5 | Docker build/runtime and local API/database checks pass; all-branch CI trigger configured; updated hosted run unverified | PARTIAL | Verify hosted CI on this branch and clean-clone acceptance |
 | Prompt log | 5 | At least five structured entries; two correction claims without independently verifiable first answers | PARTIAL | Confirm and substantiate both entries |
 | **Total** | **30** | No defensible points can be calculated from current runtime/host evidence | **NOT DETERMINED** | Complete missing evidence; grading belongs to course staff |
 
@@ -312,12 +315,12 @@ All rows below are requirements-pack items for Phase 1; working behavior belongs
 |---|---|---|---|---|
 | F-01 | **CRITICAL** | Acceptance proof is incomplete: no clean clone or green pipeline on `phase-1`; local Compose runtime now passes, but hosted GitHub access remains unavailable. | The brief defines clone/start/green-pipeline evidence as the Phase 1 “done when” gate; readiness cannot be asserted. | Run the verified Docker workflow from the intended tag in an authorized clone and retain logs/run URL. |
 | F-02 | **RESOLVED / upload pending** | The original PDF was plain text and failed parsing; the replacement supplied by the user parses as 17 pages. | A valid file is present; course submission is still not evidenced. | Review alignment with Markdown, upload the replacement, and retain the portal receipt. |
-| F-03 | **HIGH** | CI `push` trigger is limited to `main`; no tag trigger. | Does not run for every push as the Phase 1 brief says; tag pipeline evidence is absent. | Adjust triggers to cover required pushes and determine whether `phase-1` needs an explicit tag run; then verify hosted results. |
-| F-04 | **HIGH** | Markdown presents agent funding, promotion overlap, settlement precedence, and JWT choices as team decisions while the PDF-text register labels these unresolved/proposed. | Requirements may encode unapproved or contradictory behavior; this also affects diagrams and later implementation. | Have the team confirm decisions; preserve open questions where not confirmed; synchronize MD/PDF. |
+| F-03 | **RESOLVED / hosted run pending** | CI now has an unfiltered `push` trigger, covering branch and tag pushes. | The configuration now meets the every-push trigger requirement; hosted execution is still required. | Verify successful hosted jobs on this branch and retain the run link. |
+| F-04 | **OPEN / team confirmation pending** | The requirements Markdown now records agent funding, promotion overlap, settlement precedence, and JWT as open questions rather than confirmed decisions. | The relevant business behavior remains undecided by the team. | Confirm decisions with the team/instructor and update the register only with approved answers. |
 | F-05 | **HIGH** | Protected branch, PR review/check rules, repository access, tag, and upload are not verified. | These are Phase 1 delivery requirements, not local file properties. | Repository owner supplies settings/review/tag evidence; do not claim completion from README. |
 | F-06 | **HIGH** | Six NFR targets are documented, but no measurement results exist; §3.3 says measure in Phase 1 while §4's Phase 1 deliverable wording is less explicit. | Explicit technical requirement is unresolved and no number/evidence is shown. | Ask instructor which Phase 1 measurements are expected; produce supported results or record the approved phase boundary. |
-| F-07 | **MEDIUM** | Domain and ER diagrams omit/mismatch reconciliation, attempts, idempotency, required inputs, and completed-refund request concepts; agent funding note is unconfirmed. | The 10-point diagram rubric requires correct, mutually consistent designs. | Reconcile entities/flows with confirmed requirements and review every relationship. |
-| F-08 | **MEDIUM** | No Mermaid parser/renderer was available; syntax and renderability are unverified. | Editable text alone does not prove required diagrams render. | Run a Mermaid renderer on all six sources and retain output or CI evidence. |
+| F-07 | **RESOLVED IN SOURCE REVIEW** | Class and ER diagrams now include reconciliation, attempts, idempotency, required inputs, and completed-payment refund requests; sequences show the related outcomes without assuming the unresolved agent-funding source. | Manual comparison found these named concepts represented; renderer validation remains separate. | Retain a Mermaid parse/render result for all sources before submission. |
+| F-08 | **MEDIUM** | No Mermaid parser/renderer was available; syntax and renderability are unverified. | Editable text alone does not prove required diagrams render. | Run a Mermaid renderer on all Mermaid sources and retain output or CI evidence. |
 | F-09 | **RESOLVED IN DOCUMENTATION** | `docs/architecture.md` now defines the hexagonal modular-monolith style, layers, dependency direction, and module boundaries. | The architecture requirement now has a design document and diagram; business implementation remains Phase 2. | Review/approve the design as a team and keep module implementations within these boundaries. |
 | F-10 | **MEDIUM** | Prompt log has two claimed wrong-answer corrections, but original answers/improved prompts and corroborating history are unavailable. | The rubric requires two actual, honestly documented corrections. | Ask the named team members to confirm and supply source/prompt evidence; do not fabricate. |
 | F-11 | **LOW** | `.gitignore` initially omitted `.env.*`; the Docker follow-up added `.env.*` exclusion and preserved an `.env.example` exception. | Environment files can contain credentials and should not be committed. | RESOLVED in the Docker follow-up; confirm with `git check-ignore` when a Git checkout is available. |
@@ -329,10 +332,10 @@ The following seven Markdown reports have been merged into this document: `PHASE
 | Consolidated source | Where its evidence is retained | Reconciliation applied |
 |---|---|---|
 | `PROJECT_AUDIT_REPORT.md` | §§1–16 and §24 | The original PDF parse failure is retained as historical evidence; the user-supplied replacement now parses as 17 pages. Phase 2 work is kept separate from Phase 1. |
-| `PHASE1_TESTING_REPORT.md` | §§12, 19, and 20 | The reproduced full collection is 9 passed and 7 skipped; current format check reports 26 files, not the older 24-file count. |
+| `PHASE1_TESTING_REPORT.md` | §§12, 19, and 20 | It retains historical test output; the current rerun is 10 passed/7 skipped and 24 files formatted. |
 | `DOCKER_RUNTIME_VERIFICATION_REPORT.md` | §§6, 19, and 23 | Its original environment check was accurate at that attempt; a later absolute-path Docker check and full runtime verification supersede the blocked result. Static YAML alone is not runtime proof. |
 | `POSTGRESQL_INTEGRATION_REPORT.md` | §§11, 19, and 21 | Seven PostgreSQL tests were collected but skipped; no PostgreSQL runtime result is claimed. |
-| `GITHUB_ACTIONS_CI_REPORT.md` | §§7–8, 19, and 22 | The main-only push filter is explicitly recorded as a mismatch with “every push”; no hosted run is claimed. |
+| `GITHUB_ACTIONS_CI_REPORT.md` | §§7–8, 19, and 22 | The corrected all-branch push trigger is recorded; hosted success for the updated workflow remains pending. |
 | `PHASE1_REMAINING_TASKS.md` | §18 | Phase-boundary decisions and owner/access blockers remain explicit; Phase 2 implementation is excluded. |
 | `PHASE1_EVIDENCE_CHECKLIST.md` | §19 | A single consolidated evidence gate is retained here. |
 | `README.md` and `docs/prompt-log.md` | §§9, 17, and 23 | The original invalid-PDF finding and later replacement are both recorded; P-14 documents the correction after P-10 through P-13. |
@@ -354,7 +357,7 @@ This action plan is Phase 1 work only. It does not authorize implementation of P
 | P1 — High | Reconcile `docs/requirements.md` with the requirements/design report after team confirmation. | One approved decision register; all open questions remain open until confirmed. |
 | P1 — High | Generate a real requirements/design PDF at `docs/PayLink-Phase1-Requirements-Design.pdf`. | Open/parse the PDF, confirm expected pages and synchronization with Markdown/design sources, then upload and retain the course receipt. |
 | P1 — Medium | Reconcile `domain-classes.mmd` with `database-er.mmd`, including required inputs, attempts, idempotency, settlement/reconciliation, completed refunds, and confirmed agent-funding assumptions. | Six coherent diagrams with corrected source files. |
-| P1 — Medium | Parse and render all six Mermaid sources using an approved local renderer or CI. | Retain rendered output or parser logs for each diagram; do not send private content to an unapproved third party. |
+| P1 — Medium | Parse and render all Mermaid sources using an approved local renderer or CI. | Retain rendered output or parser logs for each source; do not send private content to an unapproved third party. |
 | P1 — Medium | Explicitly document the selected layered or hexagonal modular-monolith design, boundaries, and dependency direction in `docs/architecture.md`. | Architecture description aligns with §3.4 and the six package boundaries. |
 | P1 — Medium | Have team members substantiate both prompt-log first-answer corrections. | Original prompt/answer, improved prompt, correction, and outcome are confirmed; no unverifiable claim is promoted to fact. |
 | P1 — Medium | Upload the verified PDF to the course page. | Retain the course portal upload receipt. |
@@ -374,8 +377,8 @@ This action plan is Phase 1 work only. It does not authorize implementation of P
 | Dockerfile | PASS | Built successfully with Docker Desktop Engine. |
 | Compose stack | PASS LOCALLY | `docker compose config --quiet` and `docker compose up --build -d` passed; both services became healthy; health/readiness, PostgreSQL query/migration, and restart persistence verified. |
 | Ignore/environment files | PASS | `.dockerignore` and `.gitignore` exclude `.env*` while preserving `.env.example`; Compose requires credentials from environment variables. |
-| CI workflow | PRESENT; STATIC YAML CHECK PASSED | Cover every intended push, decide tag behavior, and inspect actual hosted jobs. |
-| Unit/API tests | PASS: 9 passed | Preserve reproducible command output; coverage covers only 24 skeleton statements. |
+| CI workflow | PRESENT; ALL-PUSH TRIGGER CONFIGURED | Verify the successful hosted jobs for the updated branch workflow. |
+| Unit/API tests | PASS: 10 passed | Preserve reproducible command output; coverage covers only 29 skeleton statements. |
 | PostgreSQL integration tests | BLOCKED: 7 skipped | Run against a disposable local `paylink_test` database or inspect a hosted PostgreSQL service job. |
 | Static/quality/migration checks | PASS locally | Retain output if required by the submission evidence bundle. |
 | Docker/PostgreSQL runtime | PASS LOCALLY | Docker logs/health, API endpoints, PostgreSQL query/version/migration, named volume, and safe database restart all verified in §23. |
@@ -404,15 +407,15 @@ Do not mark Phase 1 complete until requirement decisions are confirmed, the CI t
 | `test_check_database_executes_query_with_configured_engine` | Injected SQLite engine executes `SELECT 1` | PASS |
 | `test_check_database_surfaces_connection_errors` | SQLAlchemy connection failure propagates | PASS |
 | `test_baseline_migration_upgrades_and_downgrades_temporary_database` | Temporary SQLite upgrades to `0001_phase1`, downgrades to base, and re-upgrades | PASS |
-| Full test collection | 9 passed, 7 PostgreSQL tests skipped; one non-failing Starlette/httpx deprecation warning | PASS with PostgreSQL skips |
-| Coverage | 100% of 24 measured Phase 1 skeleton statements; no configured threshold | PASS for skeleton only |
-| Ruff lint / format | `ruff check .` passed; `ruff format --check .` passed, 26 files formatted | PASS |
+| Full test collection | Current rerun: 10 passed, 7 PostgreSQL tests skipped; one non-failing Starlette/httpx deprecation warning | PASS with PostgreSQL skips |
+| Coverage | Current rerun: 100% of 29 measured Phase 1 skeleton statements; no configured threshold | PASS for skeleton only |
+| Ruff lint / format | Current `ruff check .` and `ruff format --check .` passed, 24 files formatted | PASS |
 | `pip check` | No broken installed requirements | PASS |
 | Alembic history / offline SQL | Baseline revision found; offline `upgrade head --sql` rendered version-table SQL | PASS |
 | SQLite migration lifecycle | Temporary database upgrade/downgrade/re-upgrade passed | PASS; SQLite only |
 | Local application smoke test | This workspace was started on `127.0.0.1:8001` with temporary SQLite; `/health`, `/ready`, and `/openapi.json` returned expected results | PASS; not PostgreSQL/Docker |
 | Docker build/Compose runtime | Image built; API and PostgreSQL services healthy; direct query, migration, endpoints, and restart persistence passed | PASS; details in §23 |
-| Hosted workflow/repository checks | No hosted run or repository settings inspected successfully | NOT VERIFIED |
+| Hosted workflow/repository checks | Existing main run #23 succeeded; corrected all-push branch run pending. Repository visibility/settings remain unverified. | PARTIAL |
 
 Test command used for the unit suite:
 
@@ -420,7 +423,7 @@ Test command used for the unit suite:
 .\.venv313\Scripts\python.exe -m pytest tests --ignore=tests\integration --cov=paylink --cov-report=term-missing -W error::ResourceWarning
 ```
 
-The testing report previously mentioned XML coverage output; the final audit's reproduced command used terminal coverage. The 100% figure must not be presented as the Phase 2 target of 70% domain-logic coverage. The earlier “24 files formatted” count is stale; the current formatter output was 26 files. One initial migration assertion expected the `alembic_version` table to disappear after downgrade-to-base; the test was corrected to assert that the table contains no current revision and then verify re-upgrade.
+The testing report previously mentioned XML coverage output; the current local rerun used terminal coverage. Neither the earlier 100%-of-24 nor the current 100%-of-29 figure is the Phase 2 target of 70% domain-logic coverage. The current formatter reports 24 files already formatted. One initial migration assertion expected the `alembic_version` table to disappear after downgrade-to-base; the test was corrected to assert that the table contains no current revision and then verify re-upgrade.
 
 ## 21. PostgreSQL integration evidence
 
@@ -459,7 +462,7 @@ The workflow has four jobs:
 3. `postgres-integration`: start PostgreSQL 16, configure test-only `paylink_test` credentials, run Alembic checks, then execute integration tests.
 4. `docker-build`: validate Compose configuration and build the API image without publishing it.
 
-Pushes and pull requests targeting `main`, plus `workflow_dispatch`, are configured. The `push.branches` filter is limited to `main`, so feature-branch pushes do not trigger the workflow; no tag filter is configured. This does not meet the brief's “every push” wording, and tag-push behavior is not established. The hosted jobs target Python 3.12; local verification used Python 3.13.
+All branch pushes, pull requests targeting `main`, and `workflow_dispatch` are configured. There is no branch/tag filter on `push`. The hosted jobs target Python 3.12; local verification used Python 3.12.
 
 | CI check | Local/hosted evidence |
 |---|---|
@@ -467,7 +470,7 @@ Pushes and pull requests targeting `main`, plus `workflow_dispatch`, are configu
 | Ruff lint/format and unit tests | PASS locally |
 | PostgreSQL service job | NOT VERIFIED hosted; local PostgreSQL unavailable |
 | Docker Compose validation/build | PASS locally in §23; hosted CI result unobserved |
-| Push, pull-request, manual dispatch | NOT VERIFIED; no event was triggered |
+| All-branch push, pull-request, manual dispatch | Configuration present; updated feature-branch run not yet verified |
 | Coverage enforcement | No minimum threshold configured; coverage output is generated only |
 
 The current local Git checkout is available, but `gh` is absent. Earlier anonymous GitHub API calls returned 404; GitHub Actions MCP access failed with a parameter-header mismatch; a prior read-only `git ls-remote` attempt could not proceed because the credential prompt was unavailable/cancelled. No push, pull request, merge, repository settings change, or hosted-run inspection was performed in this audit. Repository visibility, instructor/TA access, branch protection, review rules, required checks, remote tag target/content, and green pipeline status remain unverified.
@@ -531,4 +534,4 @@ The local Task 5 runtime checks are now complete. Hosted GitHub CI, a clean clon
 
 **Official Phase 1 acceptance criteria are not currently satisfied or evidenced.** Requirements Markdown, a valid 17-page PDF, copied NFRs, and editable design sources are present; local foundation tests pass; the architecture document describes the intended hexagonal modular monolith. Course upload, unconfirmed requirements decisions, NFR measurements, incomplete CI push coverage, unverified hosted pipeline/repository controls/tag and clean-clone acceptance, and unproven historical prompt corrections prevent a confident Phase 1 sign-off.
 
-Do not treat the Phase 2 working system (wallet/payment features, 20 endpoints, business schema, biller mocks, patterns, hard-case behavior, or domain coverage) as required Phase 1 implementation unless the instructor clarifies otherwise. The Docker status is based on actual runtime evidence in §23; hosted CI and clean-clone acceptance still require their own evidence. Do not tag or submit based only on static YAML, SQLite tests, or a 100% coverage number for 24 skeleton statements.
+Do not treat the Phase 2 working system (wallet/payment features, 20 endpoints, business schema, biller mocks, patterns, hard-case behavior, or domain coverage) as required Phase 1 implementation unless the instructor clarifies otherwise. The Docker status is based on prior actual runtime evidence in §23; the updated hosted branch CI and clean-clone acceptance still require their own evidence. Do not tag or submit based only on static YAML, SQLite tests, or a 100% coverage number for 29 skeleton statements.
