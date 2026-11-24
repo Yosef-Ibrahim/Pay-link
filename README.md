@@ -1,119 +1,128 @@
-# PayLink Phase 1
+# PayLink
 
-Phase 1 deadline: **25 November**
+PayLink is a proposed bill-payment and digital-wallet backend. This repository is the team's Phase 1 foundation: requirements, editable design diagrams, and a small FastAPI service that can be run with PostgreSQL using Docker Compose.
 
-## Goal
+> **Current scope:** The health endpoints and project tooling are implemented. Payment, wallet, biller, and other business functionality is not implemented yet; those are Phase 2 work.
 
-Prepare a reviewed requirements pack and design pack, then add a Docker and CI skeleton that another teammate can clone and run.
+## Phase 1 progress
 
-## 1. Repository setup
+These checkboxes reflect files and behavior currently present in this repository. GitHub settings and actions that require team/repository access are not marked done until verified by the team.
 
-- [ ] Create a private GitHub repository.
-- [ ] Add the instructor and TAs.
-- [ ] Protect `main`.
-- [ ] Require pull-request reviews before merging.
-- [ ] Require the CI workflow to pass before merging.
-- [ ] Create issues for the requirements, design, Docker, CI, and prompt-log tasks.
-- [ ] Work on feature branches and merge through pull requests.
+- [x] Select FastAPI and record the choice.
+- [x] Add a FastAPI application skeleton and health/readiness endpoints.
+- [x] Add the six required module boundaries as planned package areas.
+- [x] Add PostgreSQL, SQLAlchemy, and Alembic migration scaffolding.
+- [x] Add a requirements pack with 28 prioritized Given/When/Then user stories and six measurable quality requirements.
+- [x] Add editable Mermaid source diagrams for the Phase 1 design deliverables.
+- [x] Add Dockerfile and Docker Compose configuration for the application and database.
+- [x] Add a GitHub Actions workflow for lint, tests, coverage, and image build.
+- [x] Add an initial prompt log; it still needs the required five entries and two documented corrected AI answers.
+- [ ] Run Docker Compose and verify the service/database health (Docker is not installed in the current authoring environment).
+- [ ] Verify the GitHub Actions run is green.
+- [ ] Configure protected `main`, required reviews/checks, and team access in GitHub.
+- [ ] Export the requirements/design pack as PDF and submit it.
+- [ ] Complete the prompt log with at least five real entries, including two corrected first answers.
+- [ ] Clean-clone verification and create/push the `phase-1` tag after all requirements are complete.
 
-## 2. Application setup
+## Repository layout
 
-- [ ] Choose one framework: Java Spring Boot, .NET, Node NestJS, or Python FastAPI.
-- [ ] Fix the framework choice for the rest of the project.
-- [ ] Create the application skeleton.
-- [ ] Add an empty application health endpoint.
-- [ ] Add a relational database and migration tooling.
-- [ ] Add linter and formatter configuration.
-- [ ] Add unit and integration test tooling.
-- [ ] Create package or service boundaries for at least these modules:
-  - [ ] Accounts and Wallet
-  - [ ] Biller Catalog
-  - [ ] Payment Processing
-  - [ ] Biller Integration
-  - [ ] Fees and Commissions
-  - [ ] Notifications
+```text
+.
+├── .github/workflows/ci.yml
+├── docs/
+│   ├── design/                 # Editable Mermaid diagrams
+│   ├── prompt-log.md
+│   └── requirements.md
+├── migrations/                 # Alembic migration environment
+├── src/paylink/
+│   ├── modules/                # Planned Phase 2 module boundaries
+│   ├── database.py
+│   └── main.py
+├── tests/
+├── Dockerfile
+├── docker-compose.yml
+├── alembic.ini
+└── requirements-dev.txt
+```
 
-## 3. Requirements pack
+## FastAPI setup for teammates
 
-- [ ] Create `docs/requirements.md`.
-- [ ] Summarize the PayLink problem in your own words.
-- [ ] Identify stakeholders such as customers, agents, support employees, admins, and billers.
-- [ ] Convert at least 25 functional requirements into user stories.
-- [ ] Write each acceptance criterion using Given/When/Then.
-- [ ] Assign `Must`, `Should`, or `Could` priorities.
-- [ ] Keep every requirement marked `Must` in the project brief.
-- [ ] Choose at least 6 measurable non-functional requirements.
-- [ ] Document ambiguity questions and the decisions made by the team.
-- [ ] Record all AI questions in the requirements work.
-- [ ] Export or attach the requirements as PDF for submission.
+### Option A: Run the complete Phase 1 environment with Docker (recommended)
 
-## 4. Design pack
+Install Docker Desktop and make sure its engine is running. From the repository root:
 
-- [ ] Create `docs/design/`.
-- [ ] Create a use-case diagram.
-- [ ] Create a domain class diagram.
-- [ ] Create a sequence diagram for "pay a bill".
-- [ ] Create a sequence diagram for "refund a failed payment".
-- [ ] Create a payment-state diagram for all transitions in the brief.
-- [ ] Create an ER diagram for the planned database.
-- [ ] Use Mermaid or PlantUML source files, not only screenshots.
-- [ ] Verify that requirements and diagrams use the same names and behavior.
-- [ ] Document incorrect AI diagram output and your corrections.
+```powershell
+docker compose up --build
+```
 
-## 5. Docker foundation
+The first start builds the API image, starts PostgreSQL, applies Alembic migrations, and starts the API. Open:
 
-- [ ] Add an application `Dockerfile`.
-- [ ] Add `docker-compose.yml`.
-- [ ] Start the application and a relational database.
-- [ ] Configure database migrations to run when appropriate.
-- [ ] Expose a health endpoint.
-- [ ] Add persistent or explicitly disposable database data.
-- [ ] Run `docker compose up --build` successfully.
-- [ ] Verify the application starts with a successful health response.
+- API health: <http://localhost:8000/health>
+- Dependency readiness (includes database): <http://localhost:8000/ready>
+- Interactive API docs: <http://localhost:8000/docs>
 
-## 6. CI pipeline
+Stop the containers with `Ctrl+C`, or in another terminal run:
 
-- [ ] Create `.github/workflows/ci.yml`.
-- [ ] Run the workflow on every push and pull request.
-- [ ] Install dependencies.
-- [ ] Run the linter.
-- [ ] Run unit tests.
-- [ ] Run at least one integration test or application test.
-- [ ] Report test coverage.
-- [ ] Build the Docker image.
-- [ ] Make sure the workflow is green before the phase tag is created.
+```powershell
+docker compose down
+```
 
-## 7. AI prompt log
+The database uses a named Docker volume and keeps its data when containers stop. To delete the local development database and all its data, run `docker compose down --volumes`.
 
-- [ ] Create `docs/prompt-log.md`.
-- [ ] Add at least 5 dated entries.
-- [ ] Name the AI tool and model in each entry.
-- [ ] Include the prompt, answer summary, and honest verdict.
-- [ ] Include 2 examples where the first AI answer was wrong.
-- [ ] Explain how the prompt was improved and what was corrected.
-- [ ] Record rejected or fixed AI suggestions, not only accepted answers.
+### Option B: Run FastAPI on your computer
 
-## 8. Final Phase 1 verification
+Install Python 3.12 or newer and have a PostgreSQL database available. In PowerShell, from the repository root:
 
-- [ ] Clone the repository into a clean folder.
-- [ ] Follow every setup command from this README.
-- [ ] Verify Docker Compose starts the application and database.
-- [ ] Verify the health endpoint responds successfully.
-- [ ] Verify the GitHub Actions pipeline passes.
-- [ ] Review every checklist item against the grading rubric.
-- [ ] Confirm no password or personal data is committed.
-- [ ] Create and push the `phase-1` tag.
-- [ ] Upload the required requirements PDF and design/report PDF to the course page.
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:DATABASE_URL = "postgresql+psycopg://paylink:paylink@localhost:5432/paylink"
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\uvicorn.exe paylink.main:app --app-dir src --reload
+```
 
-## Phase 1 acceptance criteria
+Use the same health and docs URLs listed above. The `DATABASE_URL` above is for local development only; never use real credentials in source control.
 
-- [ ] A teammate can clone the repository and start it with Docker Compose.
-- [ ] The application, database, and health endpoint start successfully.
-- [ ] One automated test runs locally and in CI.
-- [ ] CI builds, lints, tests, reports coverage, and builds the image.
-- [ ] Requirements contain at least 25 prioritized stories.
-- [ ] At least 6 non-functional requirements are measurable.
-- [ ] The design pack contains all required diagrams.
-- [ ] `main` is protected and pull requests are used.
-- [ ] The prompt log contains at least 5 entries and 2 corrected wrong answers.
-- [ ] The `phase-1` tag contains every required deliverable.
+### Tests and lint
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest --cov=paylink --cov-report=term-missing
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+```
+
+The tests for the Phase 1 health endpoints do not require a running database. `/ready` checks PostgreSQL when the service is running.
+
+### Adding a database migration
+
+After defining SQLAlchemy models under `src/paylink/`, generate a migration and review it before committing:
+
+```powershell
+.\.venv\Scripts\alembic.exe revision --autogenerate -m "describe the schema change"
+```
+
+Apply migrations with:
+
+```powershell
+.\.venv\Scripts\alembic.exe upgrade head
+```
+
+Do not edit an already-applied migration to change the database schema; create a new migration instead.
+
+## Team workflow
+
+1. Pick an issue and create a branch from the latest `main`.
+2. Make a focused change and add/update tests and documentation.
+3. Run tests and lint locally.
+4. Open a pull request; ask another teammate to review it.
+5. Merge only after required checks pass and the reviewer approves.
+
+The team still needs to enable branch protection, add instructor/TA access, and configure required reviews/checks in GitHub repository settings.
+
+## Project documents
+
+- [Requirements pack](docs/requirements.md)
+- [Design diagrams](docs/design/)
+- [AI prompt log](docs/prompt-log.md)
+- [Phase 1 brief](PayLink%20Year%20Work%20Project%20-%20Student%20Brief.pdf)

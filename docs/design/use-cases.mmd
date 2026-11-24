@@ -1,0 +1,36 @@
+flowchart LR
+    Customer([Customer])
+    Agent([Agent])
+    Support([Support employee])
+    Admin([Administrator])
+    Biller([External biller])
+
+    subgraph PayLink
+        Register([Register / verify])
+        Wallet([View wallet and history])
+        TopUp([Top up wallet])
+        Catalog([Browse billers])
+        Inquiry([Inquire about bill])
+        Pay([Pay bill])
+        Notify([Receive outcome notification])
+        Search([Search payment history])
+        Block([Block / unblock account])
+        Manage([Manage billers, fees, limits])
+        Reconcile([Review reconciliation report])
+    end
+
+    Customer --> Register
+    Customer --> Wallet
+    Customer --> TopUp
+    Customer --> Catalog
+    Customer --> Inquiry
+    Customer --> Pay
+    Customer --> Notify
+    Agent --> TopUp
+    Agent --> Pay
+    Support --> Search
+    Support --> Block
+    Support --> Reconcile
+    Admin --> Manage
+    Inquiry --> Biller
+    Pay --> Biller

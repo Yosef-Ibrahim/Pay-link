@@ -1,0 +1,119 @@
+erDiagram
+    CUSTOMERS ||--|| WALLETS : owns
+    AGENTS ||--|| WALLETS : owns
+    WALLETS ||--o{ LEDGER_ENTRIES : records
+    CUSTOMERS ||--o{ PAYMENTS : initiates
+    AGENTS o|--o{ PAYMENTS : assists
+    BILLERS ||--o{ BILLER_SERVICES : offers
+    BILLER_SERVICES ||--o{ REQUIRED_INPUTS : requires
+    BILLER_SERVICES ||--o{ FEE_RULES : uses
+    PAYMENTS ||--o{ PAYMENT_ATTEMPTS : has
+    PAYMENTS ||--o{ IDEMPOTENCY_RECORDS : deduplicates
+    PAYMENTS ||--o{ NOTIFICATIONS : triggers
+    PAYMENTS ||--o{ AUDIT_RECORDS : audits
+    WALLETS ||--o{ AUDIT_RECORDS : audits
+    SETTLEMENT_RUNS ||--o{ RECONCILIATION_ITEMS : produces
+    PAYMENTS o|--o{ RECONCILIATION_ITEMS : compared
+
+    CUSTOMERS {
+      uuid id PK
+      string verification_level
+      string status
+      datetime created_at
+    }
+    AGENTS {
+      uuid id PK
+      string status
+      datetime created_at
+    }
+    WALLETS {
+      uuid id PK
+      uuid owner_id
+      string owner_type
+      string currency
+    }
+    LEDGER_ENTRIES {
+      uuid id PK
+      uuid wallet_id FK
+      uuid payment_id
+      decimal amount
+      string entry_type
+      datetime created_at
+    }
+    PAYMENTS {
+      uuid id PK
+      uuid customer_id FK
+      uuid service_id FK
+      string reference
+      decimal amount
+      decimal fee
+      string state
+      datetime created_at
+    }
+    BILLERS {
+      uuid id PK
+      string name
+      string adapter_key
+      boolean active
+    }
+    BILLER_SERVICES {
+      uuid id PK
+      uuid biller_id FK
+      string name
+      decimal minimum_amount
+      decimal maximum_amount
+    }
+    REQUIRED_INPUTS {
+      uuid id PK
+      uuid service_id FK
+      string field_name
+      string data_type
+    }
+    FEE_RULES {
+      uuid id PK
+      uuid service_id FK
+      string rule_type
+      string configuration
+      datetime starts_at
+      datetime ends_at
+    }
+    PAYMENT_ATTEMPTS {
+      uuid id PK
+      uuid payment_id FK
+      string biller_reference
+      string result
+      datetime attempted_at
+    }
+    IDEMPOTENCY_RECORDS {
+      uuid id PK
+      uuid payment_id FK
+      string key
+      string request_hash
+    }
+    NOTIFICATIONS {
+      uuid id PK
+      uuid payment_id FK
+      string channel
+      string status
+      integer retry_count
+    }
+    AUDIT_RECORDS {
+      uuid id PK
+      uuid payment_id
+      uuid wallet_id
+      string actor
+      string reason
+      datetime occurred_at
+    }
+    SETTLEMENT_RUNS {
+      uuid id PK
+      string biller_key
+      datetime run_date
+      string status
+    }
+    RECONCILIATION_ITEMS {
+      uuid id PK
+      uuid run_id FK
+      uuid payment_id FK
+      string difference
+    }
