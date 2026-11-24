@@ -81,18 +81,28 @@ The Phase 2 tests/reports must measure these targets from the brief:
 
 The design source is [payment-state.mmd](design/payment-state.mmd). Allowed transitions: Initiated -> FundsHeld or Rejected; FundsHeld -> SentToBiller; SentToBiller -> Completed, Failed, or Unknown; Unknown -> Completed or Failed; Failed -> Refunded. Completed, Rejected, and Refunded are final.
 
-## Ambiguities and decisions to confirm
+## Ambiguities, AI questions, and team decisions
 
-These are explicit starting decisions for team review, not claims that the brief fully specifies every detail:
+During requirements analysis, the AI assistant raised several clarifying questions and highlighted potential ambiguities in the brief. Below are the questions, ambiguities, and the final team decisions:
 
 1. **Framework:** FastAPI is the team's selected framework, as agreed for this repository.
-2. **Architecture:** Start with a modular monolith; keep biller-specific protocol handling inside Biller Integration.
+2. **Architecture:** Start with a modular monolith in Phase 1/2; keep biller-specific protocol handling isolated inside the `Biller Integration` module.
 3. **Database:** Use PostgreSQL as the relational database for local development and Phase 1 Docker.
-4. **Currency/rounding:** Use decimal monetary values and document the selected rounding mode before implementing fee calculations.
-5. **Refund wording:** The design brief requests a sequence diagram for refunding a failed payment, while FR-27 discusses support-approved refunds of completed payments. Confirm the intended scenario with the instructor/team; the diagram currently shows the failed-payment hold release/refund path.
-6. **Verification and authentication:** The brief does not define identity proof, roles, or authentication protocol. Confirm a Phase 2 scope and use simulated identities unless otherwise directed.
-7. **TopUpNet terminology:** Clarify whether TopUpNet callbacks represent a bill payment or mobile top-up; model the callback consistently after team/instructor confirmation.
-8. **Operational deployment:** Phase 1 asks for local Docker and CI. The exact self-hosted deployment process is a Phase 2 decision.
+4. **Currency and rounding:** Use exact `Decimal` monetary values in EGP (`NUMERIC(12, 2)` in PostgreSQL) and round half-up to two decimal places during fee calculations.
+5. **Refund scenarios (Failed vs. Completed payments):** The brief covers two distinct refund paths that the system supports separately:
+   * **Failed payment refund (FR-12 & Section 2.5):** Automatic release of held funds back to the customer's available wallet balance (`Failed -> Refunded`) when a biller rejects or fails a payment.
+   * **Completed payment refund (FR-27):** A manual customer refund request for an already `Completed` payment, which requires Support employee review and approval before crediting the wallet via a new ledger entry.
+6. **TopUpNet service scope:** As specified in Section 2.4 of the brief, `TopUpNet` is modeled explicitly as an asynchronous **mobile top-up** provider (not a utility biller), routed through the same unified payment lifecycle and callback handler (`FR-14`).
+7. **Verification and authentication:** Since the brief does not mandate a specific identity provider for Phase 1, the team will use JWT-based role authentication (`Customer`, `Agent`, `Support`, `Admin`) with simulated KYC verification upgrades (`FR-2`) in Phase 2.
+8. **Operational deployment:** Phase 1 covers local Docker Compose and GitHub Actions CI; automated local deployment and rollback scripts are scoped for Phase 2.
+
+### AI Clarifying Questions Log
+* **AI Question 1:** *"When an Agent pays on behalf of a customer (FR-17), is the payment deducted from the Agent's own float wallet or the Customer's wallet?"*
+  * **Decision:** The Agent collects cash from the customer and pays using the **Agent's pre-funded float wallet**; the 40% commission is credited to the Agent's wallet upon payment completion.
+* **AI Question 2:** *"Can multiple billers have active 0-fee promotions simultaneously, or only one biller at a time?"*
+  * **Decision:** Per Section 2.6, the promotion configuration supports **one active promoted biller** within a defined start and end date range.
+* **AI Question 3:** *"If a payment is in `Unknown` state and the nightly settlement file arrives before all 3 retries finish, which takes precedence?"*
+  * **Decision:** Settlement file reconciliation is authoritative; if the settlement file confirms the payment, it transitions immediately to `Completed` and pending retry jobs are cancelled.
 
 ## Phase 1 implementation status
 
