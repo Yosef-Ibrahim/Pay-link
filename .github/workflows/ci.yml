@@ -118,6 +118,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate Compose configuration
+        env:
+          POSTGRES_DB: paylink
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: ci-only-password
+          DATABASE_URL: postgresql+psycopg://paylink:ci-only-password@db:5432/paylink
         run: docker compose config --quiet
 
       - name: Build API image

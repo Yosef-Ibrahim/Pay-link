@@ -385,25 +385,25 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [X] Configure automated API tests.
 - [X] Configure coverage reporting.
 - [X] Configure the Docker image build.
-- [ ] Confirm the hosted GitHub Actions workflow is green on this branch before creating the phase tag.
+- [ ] Confirm the hosted GitHub Actions workflow is green on this branch before creating the phase tag (run #28 failed Docker Compose validation because CI variables were missing; the workflow now supplies CI-only values and needs a rerun).
 
 ### 7. AI prompt log
 
 - [X] Create `docs/prompt-log.md`.
-- [X] Add at least 5 dated entries (fourteen are recorded; the team still needs to verify historical details).
+- [X] Add at least 5 dated entries (fifteen are recorded; the team still needs to verify historical details).
 - [X] Record the AI tool and model-recording status for every entry; historical model names without evidence remain "not recorded".
-- [X] Include prompt summaries, answer summaries, and verdicts in all fourteen entries (team verification of historical accuracy remains).
+- [X] Include prompt summaries, answer summaries, and verdicts in all fifteen entries (team verification of historical accuracy remains).
 - [ ] Confirm the two logged first-answer corrections are real and accurately describe the prompts, answers, and human corrections (PR #5 confirms a requirements revision, but not the original AI answer; the 2026-11-23 ER correction remains unverified).
 - [X] Document the improved prompts and human corrections for the two logged corrections (team verification remains).
 - [X] Record fixed AI suggestions and why in the prompt log (team verification remains).
 
 ### 8. Final Phase 1 verification
 
-- [ ] Clone the repository into a clean folder.
-- [ ] Follow the setup commands in this README from that clean clone.
+- [X] Clone `feature/docker-foundation` from GitHub into a clean temporary folder and run the unit/API tests (10 passed).
+- [ ] Follow all setup commands in this README from that clean clone; Docker Compose could not be run because Docker CLI is unavailable in this environment.
 - [X] Verify Docker Compose starts the application and database locally (see the runtime evidence above; clean-clone acceptance remains pending).
 - [X] Verify the health endpoint returns a successful response in the automated API tests.
-- [ ] Verify the GitHub Actions pipeline passes.
+- [ ] Verify the updated GitHub Actions pipeline passes on this branch (run #28's quality, unit, and PostgreSQL jobs passed; Docker Compose validation failed).
 - [X] Review every checklist item against the grading rubric; remaining blockers are left unchecked below and detailed in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [X] Scan working-tree text files for likely credential and personal-data patterns; see the findings below.
 - [ ] Confirm no passwords or personal data are committed; the working-tree scan does not cover the full branch history. Local credentials must be supplied through environment variables and author identifiers still need team review.
@@ -414,7 +414,7 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 
 - [ ] A teammate can clone the repository into a clean folder and start it with Docker Compose.
 - [X] The application, database, and health endpoint have started successfully together in local Docker verification; repeat from a clean clone for acceptance.
-- [ ] An automated test runs locally and in CI.
+- [X] An automated test runs locally and in CI for the current branch (unit and PostgreSQL CI jobs passed in run #28).
 - [ ] CI builds, lints, tests, reports coverage, and builds the image successfully on the current branch.
 - [X] Requirements contain at least 25 prioritized stories.
 - [X] At least 6 non-functional requirements are measurable.
@@ -425,10 +425,12 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 
 ### Validation records and current evidence
 
-- The initial Docker CLI lookup failed, but a later lookup found Docker Desktop by absolute path. The current Docker result is **PASS locally**: the API and PostgreSQL services built and became healthy; PostgreSQL, migrations, health/readiness endpoints, and named-volume persistence after a database restart were verified. See the Docker evidence in `PHASE1_FINAL_AUDIT_REPORT.md`.
+- A prior Docker runtime verification passed: the API and PostgreSQL services built and became healthy; PostgreSQL, migrations, health/readiness endpoints, and named-volume persistence after a database restart were verified. Docker CLI is unavailable in the current environment, so this run was not repeated from the clean clone. See `PHASE1_FINAL_AUDIT_REPORT.md`.
+- A clean GitHub clone of `feature/docker-foundation` was tested: 10 unit/API tests passed. This does not substitute for installing dependencies or running the README's Docker Compose startup steps from the clone.
 - Earlier local SQLite smoke checks recorded `/health` returning `{"status":"ok"}` and `/ready` returning `{"status":"ready","database":"ok"}`. These remain separate from the later PostgreSQL-in-Docker verification.
 - Current unit tests: 10 passed with 100% measured coverage of 29 Phase 1 statements on Python 3.12. Seven PostgreSQL integration tests were collected but skipped because no test database was available.
 - Current Ruff lint and format checks passed.
+- CI run #28 on this branch passed the quality, unit, and PostgreSQL jobs. Docker Compose config validation failed because CI did not set required environment variables; a CI-only environment fix is in the workflow and needs a new run.
 - Alembic migration configuration was previously checked in offline SQL mode; migration cycle testing used SQLite, not PostgreSQL.
 - 2026-11-24: Replaced the invalid PDF with the file supplied by the user and verified it as a 17-page PDF. Copied the six NFR targets, measurement methods, and statuses without changing substantive wording into `docs/non-functional-requirements.md`; payment-related measurements remain unrun.
 - 2026-11-24: Scanned working-tree text files for likely credential and personal-data patterns. The prompt log contains author identifiers, and Docker Compose uses documented local-only development credentials; the full Git history has not been audited for secrets or personal data.
