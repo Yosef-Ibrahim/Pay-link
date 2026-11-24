@@ -1,0 +1,78 @@
+classDiagram
+    class Customer {
+      +UUID id
+      +VerificationLevel verificationLevel
+      +AccountStatus status
+    }
+    class Agent {
+      +UUID id
+      +AccountStatus status
+    }
+    class Wallet {
+      +UUID id
+      +Currency currency
+      +availableBalance()
+      +heldBalance()
+    }
+    class LedgerEntry {
+      +UUID id
+      +Decimal amount
+      +LedgerEntryType type
+      +DateTime createdAt
+    }
+    class Payment {
+      +UUID id
+      +String reference
+      +String idempotencyKey
+      +Decimal amount
+      +Decimal fee
+      +PaymentState state
+      +transition(event)
+    }
+    class Biller {
+      +UUID id
+      +String name
+      +Boolean active
+    }
+    class BillerService {
+      +UUID id
+      +String name
+      +Decimal minAmount
+      +Decimal maxAmount
+      +inputSchema()
+    }
+    class FeeRule {
+      +UUID id
+      +FeeType type
+      +calculate(amount, date)
+    }
+    class BillerAdapter {
+      <<interface>>
+      +inquire(request)
+      +pay(request)
+      +query(reference)
+    }
+    class Notification {
+      +UUID id
+      +Channel channel
+      +DeliveryStatus status
+      +retryCount
+    }
+    class AuditRecord {
+      +UUID id
+      +String actor
+      +DateTime occurredAt
+      +String reason
+    }
+
+    Customer "1" --> "1" Wallet
+    Agent "1" --> "1" Wallet
+    Wallet "1" --> "*" LedgerEntry
+    Customer "1" --> "*" Payment
+    Payment "*" --> "1" BillerService
+    Biller "1" --> "*" BillerService
+    Biller "1" --> "1" BillerAdapter
+    BillerService "1" --> "*" FeeRule
+    Payment "1" --> "*" Notification
+    Payment "1" --> "*" AuditRecord
+    Wallet "1" --> "*" AuditRecord

@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor Customer
+    participant API as PayLink API
+    participant Support
+    participant Payment as Payment processor
+    participant Wallet
+    participant Audit as Audit log
+    participant Notify as Notifications
+
+    Note over Payment,Wallet: This diagram follows the brief's Failed -> Refunded transition: return a hold only after biller failure is known.
+    Payment->>Wallet: Release hold after confirmed biller failure
+    Payment->>Audit: Record failure and hold release
+    Payment->>Notify: Queue failure notification
+    Customer->>API: Request refund / ask support to review
+    API->>Support: Show payment and failure evidence
+    Support->>Payment: Approve eligible refund
+    Payment->>Wallet: Create compensating refund ledger entry
+    Payment->>Audit: Record actor, time, reason, and refund
+    Payment-->>API: Refund outcome
+    API-->>Customer: Refund status
