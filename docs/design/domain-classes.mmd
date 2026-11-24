@@ -69,6 +69,7 @@ classDiagram
     Agent "1" --> "1" Wallet
     Wallet "1" --> "*" LedgerEntry
     Customer "1" --> "*" Payment
+    Payment "*" --> "0..1" Agent : assisted by
     Payment "*" --> "1" BillerService
     Biller "1" --> "*" BillerService
     Biller "1" --> "1" BillerAdapter
