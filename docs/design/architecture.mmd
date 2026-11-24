@@ -1,0 +1,53 @@
+flowchart TB
+    Clients[Customers, agents, support, admins]
+    BillerSystems[ElectroCo, AquaCo, TopUpNet]
+    MessageProviders[SMS, push, email providers]
+    Database[(PostgreSQL)]
+
+    subgraph PayLink["PayLink Hexagonal Modular Monolith"]
+        subgraph Inbound["Inbound adapters"]
+            HTTP[FastAPI routers]
+            Callback[Provider callback endpoints]
+        end
+
+        subgraph App["Application layer"]
+            UseCases[Use cases and orchestration]
+            Ports[Application-owned ports]
+        end
+
+        subgraph Domain["Domain layer"]
+            Accounts[Accounts and Wallet]
+            Catalog[Biller Catalog]
+            Payments[Payment Processing]
+            Fees[Fees and Commissions]
+            Notifications[Notifications]
+            Reconciliation[Reconciliation]
+            Rules[Entities, value objects, policies, state rules]
+        end
+
+        subgraph Outbound["Outbound adapters"]
+            Repositories[SQLAlchemy repositories]
+            Adapters[Biller protocol adapters]
+            Delivery[Notification provider adapters]
+        end
+
+        HTTP --> UseCases
+        Callback --> UseCases
+        UseCases --> Rules
+        UseCases --> Ports
+        Accounts --> Rules
+        Catalog --> Rules
+        Payments --> Rules
+        Fees --> Rules
+        Notifications --> Rules
+        Reconciliation --> Rules
+        Repositories -. implements .-> Ports
+        Adapters -. implements .-> Ports
+        Delivery -. implements .-> Ports
+    end
+
+    Clients --> HTTP
+    BillerSystems --> Callback
+    Repositories --> Database
+    Adapters --> BillerSystems
+    Delivery --> MessageProviders

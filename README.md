@@ -161,6 +161,7 @@ Pay-link/
 ├── docs/
 │   ├── architecture.md
 │   ├── design/
+│   │   ├── architecture.mmd
 │   │   ├── database-er.mmd
 │   │   ├── domain-classes.mmd
 │   │   ├── failed-payment-refund-sequence.mmd
@@ -168,6 +169,7 @@ Pay-link/
 │   │   ├── payment-state.mmd
 │   │   └── use-cases.mmd
 │   ├── PayLink-Phase1-Requirements-Design.pdf
+│   ├── non-functional-requirements.md
 │   ├── prompt-log.md
 │   └── requirements.md
 ├── PHASE1_FINAL_AUDIT_REPORT.md
@@ -232,16 +234,19 @@ The folders under `src/paylink/modules/` define the required modular-monolith bo
 - `notifications`: SMS, push, email, and delivery retries.
 
 These are currently **package boundaries only**. Business behavior will be added in Phase 2.
-See [docs/architecture.md](docs/architecture.md) for the current runtime dependency
-direction and the intended module responsibilities. The six packages do not yet
+See [docs/architecture.md](docs/architecture.md) and
+[docs/design/architecture.mmd](docs/design/architecture.mmd) for the selected
+hexagonal modular-monolith design, its dependency rule, layers, module
+responsibilities, and implementation limits. The six packages do not yet
 contain business interfaces or implementations.
 
 ### Requirements and design
 
-- `docs/requirements.md` contains the problem summary, stakeholders, 28 prioritized Given/When/Then user stories, six measurable non-functional requirements, business rules, and questions for the team to resolve.
+- `docs/requirements.md` contains the problem summary, stakeholders, 28 prioritized Given/When/Then user stories, business rules, and questions for the team to resolve. [`docs/non-functional-requirements.md`](docs/non-functional-requirements.md) contains the supplied PDF's six NFRs copied without changing their targets or measurement wording, plus a separate assessment.
 - `docs/design/*.mmd` contains editable Mermaid source for the use-case, domain-class, payment and refund sequences, payment state, and database ER diagrams. These are source files, not exported images.
-- `docs/PayLink-Phase1-Requirements-Design.pdf` currently contains plain text rather than a valid PDF (PDF parsing fails); regenerate and verify the requirements/design PDF before submission.
-- `docs/prompt-log.md` contains thirteen entries as of 2026-11-24. Tool names are listed, but no per-entry model name was retained; the log explicitly marks models as not recorded rather than guessing. The two claimed first-answer corrections still need team verification.
+- [`docs/design/architecture.mmd`](docs/design/architecture.mmd) is the editable hexagonal modular-monolith architecture diagram.
+- `docs/PayLink-Phase1-Requirements-Design.pdf` was replaced with the PDF supplied by the user and validated as a 17-page PDF. Course upload remains outstanding.
+- `docs/prompt-log.md` records historical model names as not recorded where there is no evidence, includes the model/tool inventory reported by the user, and records the current task. Historical model mapping and claimed first-answer corrections still need team verification.
 
 ### Docker, CI, and tests
 
@@ -329,7 +334,9 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [X] Choose at least 6 measurable non-functional requirements.
 - [X] Document ambiguity questions and initial decisions for team confirmation.
 - [X] Record the documented AI clarifying questions and decisions in the requirements work.
-- [ ] Export and verify the requirements and design sources as a valid PDF report (`docs/PayLink-Phase1-Requirements-Design.pdf`); uploading it for submission remains outstanding.
+- [X] Replace the invalid report with the supplied requirements/design PDF and verify it as a valid 17-page PDF.
+- [X] Copy all six NFR targets, measurement methods, and stated status from the supplied PDF into `docs/non-functional-requirements.md` without changing their substantive wording.
+- [ ] Measure the six NFRs or obtain written instructor confirmation of the expected Phase 1 measurement evidence; do not treat targets or plans as results.
 
 ### 4. Design pack
 
@@ -340,6 +347,7 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [X] Create the sequence diagram for "refund a failed payment".
 - [X] Create the payment-state diagram for the transitions in the brief.
 - [X] Create the database ER diagram.
+- [X] Document the hexagonal modular-monolith architecture and add its editable diagram.
 - [X] Use editable Mermaid source files instead of screenshots.
 - [X] Review the diagrams against the requirements; align agent-payment relationships, ledger/audit foreign keys, refund cases, and failed-payment state transitions.
 - [X] Record the documented incorrect AI diagram outputs and corrections in `docs/prompt-log.md` (team confirmation of their accuracy is still needed).
@@ -379,9 +387,9 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 ### 7. AI prompt log
 
 - [X] Create `docs/prompt-log.md`.
-- [X] Add at least 5 dated entries (ten are currently recorded; the team still needs to verify their completeness and accuracy).
-- [X] Record the AI tool and model-recording status for every entry; unavailable model names are explicitly marked "not recorded".
-- [X] Include prompt summaries, answer summaries, and verdicts in all thirteen entries (team verification of accuracy remains).
+- [X] Add at least 5 dated entries (fourteen are recorded; the team still needs to verify historical details).
+- [X] Record the AI tool and model-recording status for every entry; historical model names without evidence remain "not recorded".
+- [X] Include prompt summaries, answer summaries, and verdicts in all fourteen entries (team verification of historical accuracy remains).
 - [ ] Confirm the two logged first-answer corrections are real and accurately describe the prompts, answers, and human corrections (PR #5 confirms a requirements revision, but not the original AI answer; the 2026-11-23 ER correction remains unverified).
 - [X] Document the improved prompts and human corrections for the two logged corrections (team verification remains).
 - [X] Record fixed AI suggestions and why in the prompt log (team verification remains).
@@ -395,7 +403,7 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [ ] Verify the GitHub Actions pipeline passes.
 - [ ] Review every checklist item against the grading rubric (the rubric review is not complete).
 - [X] Scan working-tree text files for likely credential and personal-data patterns; see the findings below.
-- [ ] Confirm no passwords or personal data are committed; this working copy has no commits. Local credentials must be supplied through environment variables and author identifiers still need team review.
+- [ ] Confirm no passwords or personal data are committed; the working-tree scan does not cover the full branch history. Local credentials must be supplied through environment variables and author identifiers still need team review.
 - [ ] Create and push the `phase-1` tag after all requirements are complete.
 - [ ] Upload the requirements/design PDF report to the course page.
 
@@ -414,13 +422,13 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 
 ### Validation records and current evidence
 
-- An earlier README entry recorded a Docker Compose build and healthy containers on 2026-11-24. The later Docker runtime verification could not reproduce that claim because `docker` was not available; no Docker runtime result is accepted as verified until the checks are repeated. See the Docker section in `PHASE1_FINAL_AUDIT_REPORT.md`.
-- Earlier local SQLite smoke checks recorded `/health` returning `{"status":"ok"}` and `/ready` returning `{"status":"ready","database":"ok"}`. This is not PostgreSQL or Docker evidence.
-- Current unit tests: 9 passed with 100% measured coverage of 24 Phase 1 statements. Seven PostgreSQL integration tests were collected but skipped because no test database was available.
+- The initial Docker CLI lookup failed, but a later lookup found Docker Desktop by absolute path. The current Docker result is **PASS locally**: the API and PostgreSQL services built and became healthy; PostgreSQL, migrations, health/readiness endpoints, and named-volume persistence after a database restart were verified. See the Docker evidence in `PHASE1_FINAL_AUDIT_REPORT.md`.
+- Earlier local SQLite smoke checks recorded `/health` returning `{"status":"ok"}` and `/ready` returning `{"status":"ready","database":"ok"}`. These remain separate from the later PostgreSQL-in-Docker verification.
+- Current unit tests: 10 passed with 100% measured coverage of 29 Phase 1 statements on Python 3.12. Seven PostgreSQL integration tests were collected but skipped because no test database was available.
 - Current Ruff lint and format checks passed.
 - Alembic migration configuration was previously checked in offline SQL mode; migration cycle testing used SQLite, not PostgreSQL.
-- 2026-11-24: Reviewed requirements and diagrams for consistency; aligned the agent-payment and ledger/audit references and corrected the pay-bill failure transition. An earlier note claimed the PDF export was generated and visually inspected; this audit found the `.pdf` file is plain text and cannot be parsed, so the claim is not accepted as current evidence.
-- 2026-11-24: Scanned working-tree text files for likely credential and personal-data patterns. The prompt log contains author identifiers, and Docker Compose uses documented local-only development credentials; this repository has no commits, so Git history could not be checked.
+- 2026-11-24: Replaced the invalid PDF with the file supplied by the user and verified it as a 17-page PDF. Copied the six NFR targets, measurement methods, and statuses without changing substantive wording into `docs/non-functional-requirements.md`; payment-related measurements remain unrun.
+- 2026-11-24: Scanned working-tree text files for likely credential and personal-data patterns. The prompt log contains author identifiers, and Docker Compose uses documented local-only development credentials; the full Git history has not been audited for secrets or personal data.
 - 2026-11-24: Read-only GitHub review confirmed merged PR #5 (requirements revision) and PR #6 (Mermaid semicolon fix). Neither establishes the model names for the prompt-log entries; PR #6 is not counted as a wrong-first-answer example without evidence that the syntax error came from AI.
 - The CI workflow parsed and passed local static checks. GitHub Actions hosted runs and repository settings have not yet been verified.
 

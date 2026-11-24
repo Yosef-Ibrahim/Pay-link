@@ -1,6 +1,22 @@
 # AI Prompt Log
 
-Record actual prompts and outcomes. The tool names are listed, but no per-entry model name was retained, so each row marks the model as not recorded. Do not infer a model from the list of models available in a tool. The remaining entries describe team prompts and corrections; verify historical details where noted.
+Record actual prompts and outcomes. Historical model names remain "not recorded" where no contemporaneous evidence was retained; do not assign a model to an old prompt by guessing. The project user supplied the model/tool inventory below. It is recorded as team-reported information and is not proof of which model produced any particular historical answer. Verify historical details where noted.
+
+## Team-reported AI tools and models
+
+The following names were supplied by the user on 2026-11-24. Confirm exact
+product/model names and which team prompt used each before submission. Tools
+and models are separated here; this list is not retroactively mapped onto the
+historical entries.
+
+| Category | Name as supplied | Verification status |
+|---|---|---|
+| Model | GPT-6 | User-reported; per-prompt usage not independently verified |
+| Model | Claude Sonnet 5.5 | User-reported; per-prompt usage not independently verified |
+| Model | Gemini 3.8 | User-reported; per-prompt usage not independently verified |
+| Model | Claude Sonnet 4.5 | User-reported; per-prompt usage not independently verified |
+| Tool | GitHub Copilot | User-reported; historical per-prompt usage is not fully verified |
+| Tool | Antigravity | User-reported; historical per-prompt usage is not independently verified |
 
 | Date | Author | Stage | Tool and model | Prompt summary | Answer summary | Verdict and reason |
 |---|---|---|---|---|---|---|
@@ -24,3 +40,16 @@ Never paste passwords, real personal data, or another team's code into an AI too
 | 2026-11-24 | Copilot | P-11: Consolidate Phase 1 reports | Copilot SDK in VS Code; model not recorded | Merge all eight Phase 1 Markdown reports into `PHASE1_FINAL_AUDIT_REPORT.md`, then remove the seven separate source reports. | Consolidated the audit, remaining actions, evidence checklist, testing, PostgreSQL, Docker, GitHub Actions, and prior project-audit findings into the final audit. Updated README references and removed the seven source report files after consolidation. | PASS: the unified report retains the findings and verification limits; targeted structure checks passed. No application behavior or Phase 2 scope was changed. |
 | 2026-11-24 | Copilot | P-12: Docker CLI lookup retry | Copilot SDK in VS Code; model not recorded | Retry Docker after the user said it works on their device. | Initial `docker` command lookup failed. A later environment inspection found Docker Desktop running; the CLI was available by absolute path. | The initial PATH-based attempt failed; this entry records the environment lookup that enabled P-13. |
 | 2026-11-24 | Copilot | P-13: Complete Task 5 Docker Foundation | Copilot SDK in VS Code; model not recorded | Inspect, build, run, verify Docker Compose and complete the Task 5 checklist with runtime evidence. | Verified Docker Engine and Compose, built and started the API/PostgreSQL stack, checked container health/logs, direct PostgreSQL query/version and migration revision, HTTP health/readiness, and named-volume persistence across a DB restart. Updated Compose to require process-supplied DB credentials, ignored `.env.*` in Git, and updated the README checklist and consolidated audit. | PASS locally: both containers healthy; endpoints and PostgreSQL checks return expected results. Build and restart passed without removing volumes. |
+| 2026-11-24 | User request / Copilot | P-14: Replace PDF, document architecture and NFRs | Copilot SDK in VS Code; GPT-6 Luna (runtime model label for this session) | See the full prompt recorded below. | Replaced the invalid repository PDF with the file supplied by the user and validated it as a 17-page PDF. Transcribed the six NFR targets, measurement methods, and stated status into `docs/non-functional-requirements.md` without changing their substantive wording; added a separate assessment. Completed the intended hexagonal modular-monolith description and editable architecture diagram. Recorded the user's AI model/tool inventory without assigning those names to historical prompts. | Corrected the earlier invalid-PDF artifact and documented this request in the prompt log. PDF parsing passed. NFR targets are appropriate, but payment-related measurements are still not performed. Historical model usage and AI correction claims still need team confirmation; no unsupported model attribution was added. |
+
+### P-14 full prompt
+
+```text
+1 _ remove the pdf and put this one the pdf
+2-c:\Users\Lenovo\Downloads\PayLink-Phase1-Requirements-Design.pdf
+3-complete the archetcure
+4-make the NFRs that are mentioned in the pdf write it in the repo but it is inside the pdf I send to you so copy it in the repo with out change it put see them and say if it is ok
+5-mention the models you used to solve which is like GPT-6 , claude sonnet 5.5 , gemini 3.8 and claude sonnet 4.5 , git hub copilot and anti gravity
+6- ignore no 6 because there is no require class diagram
+and put all this prompt in the space of the assignment require to the prompts used and correction of AI mestakes which is promptlog file
+```

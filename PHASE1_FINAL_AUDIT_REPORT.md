@@ -1,20 +1,44 @@
 # PayLink Phase 1 Final Audit
 
 **Audit date:** 2026-11-24
-**Workspace:** `D:\FCAI\level3\Advanced Software\New folder (2)\Pay-link-main`
+**Workspace:** `D:\College\Level 3 first term CS\Advanced Software engineering\Assignment paylink`
 **Verdict:** **NOT READY to tag or submit as Phase 1.**
 **Score:** **NOT DETERMINED**; no points are assigned without the required evidence.
 
+## Status update after the original audit
+
+The original findings below describe the repository at the time of that audit.
+On 2026-11-24, the project user supplied a replacement
+`PayLink-Phase1-Requirements-Design.pdf`; it has been copied to `docs/` and
+validated as a 17-page PDF. The original invalid-PDF finding is superseded;
+course upload remains unverified.
+
+The six NFRs and measurement methods have been transcribed into
+`docs/non-functional-requirements.md` and assessed there. The targets are
+appropriate and measurable, but payment-domain results are still absent.
+`docs/architecture.md` now describes the intended hexagonal modular monolith,
+with an editable diagram at `docs/design/architecture.mmd`.
+`docs/requirements.md` now treats the PDF's unanswered decision-register items
+as open questions rather than approved decisions. Some execution, CI, and
+historical prompt-log findings below are time-specific; use current files and
+test output when determining current status.
+
+The current checkout is `feature/docker-foundation` at `90ded64`; the local
+branch has history, but no `phase-1` tag is present locally. The current rerun
+has **10 passed and 7 PostgreSQL integration tests skipped**, with Ruff lint
+and format checks passing. GitHub-hosted CI, branch protection, and a clean
+clone/tag acceptance run remain unverified.
+
 ## 1. Executive summary
 
-The official brief's 16-page source, [`PayLink Year Work Project - Student Brief.pdf`](PayLink%20Year%20Work%20Project%20-%20Student%20Brief.pdf), was read in full. The repository has a substantial requirements document, six editable Mermaid source files, a FastAPI health/readiness skeleton, PostgreSQL/Alembic scaffolding, Docker configuration, a four-job GitHub Actions workflow, tests, and a prompt log.
+The official brief's 16-page source, [`PayLink Year Work Project - Student Brief.pdf`](PayLink%20Year%20Work%20Project%20-%20Student%20Brief.pdf), was read in full. The repository has a substantial requirements document, the six required editable Mermaid design sources plus an architecture diagram, a FastAPI health/readiness skeleton, PostgreSQL/Alembic scaffolding, Docker configuration, a four-job GitHub Actions workflow, tests, and a prompt log.
 
 That is not enough to claim Phase 1 acceptance:
 
-- The required requirements/design file at `docs/PayLink-Phase1-Requirements-Design.pdf` is **not a PDF**. It starts with plain-text bytes, contains form-feed characters, and `pypdf` fails to parse it. Its contents also do not agree with `docs/requirements.md` on decisions and open questions.
+- At the time of the original audit, `docs/PayLink-Phase1-Requirements-Design.pdf` was plain text and failed parsing. It has since been replaced by the user-supplied 17-page PDF and parses successfully. Course upload remains unverified.
 - The workflow is statically parseable, but its push trigger is restricted to `main`; the brief requires a build/lint/test run on **every push**. A tag push is not directly covered by the current `branches: [main]` filter.
 - Docker runtime is now verified locally: the API and PostgreSQL containers build, start healthy, pass database/API checks, and retain migration state after a database restart. Hosted GitHub Actions, repository controls, the `phase-1` tag, and clean-clone acceptance remain unverified. PostgreSQL integration-suite, `gh`, and local Git checkout are unavailable; anonymous GitHub API calls returned 404 and the authenticated GitHub Actions MCP call failed.
-- Current test evidence is limited to the skeleton: **9 passed, 7 PostgreSQL integration tests skipped**, and 100% coverage of only 24 measured statements. This does not satisfy the brief's payment-domain or NFR evidence.
+- The original audit recorded 9 passed and 7 PostgreSQL integration tests skipped. A current rerun passes **10 tests**, skips the same 7 PostgreSQL tests, and reports 100% coverage of only 29 skeleton statements. This does not satisfy the brief's payment-domain or NFR evidence.
 - The requirements and diagrams contain unresolved or conflicting decisions; Mermaid rendering was not performed because no Mermaid CLI/renderer is installed.
 
 The absence of wallet/payment implementation is **not** counted as a Phase 1 defect: the brief places the complete working system in Phase 2. The blockers above concern Phase 1 deliverables and acceptance evidence.
@@ -74,17 +98,17 @@ This is good **requirements documentation**, not evidence that the behaviors hav
 
 ### Material defects and conflicts
 
-1. **The PDF deliverable is invalid.** `docs/PayLink-Phase1-Requirements-Design.pdf` is a 41,934-byte text artifact, not a PDF. Parsing failed with `pypdf` (`invalid pdf header` / missing EOF). It cannot be treated as a valid report or uploaded as the required PDF.
-2. **The Markdown and the PDF-named text file disagree.** The text file contains a richer decision register that marks choices as unconfirmed, while `docs/requirements.md` presents some as “final team decisions.” Examples:
+1. **The original PDF issue was resolved after this audit.** The original 41,934-byte text artifact failed `pypdf`. It has since been replaced by the user-supplied PDF, which parses as 17 pages. Upload and course-portal receipt are still unverified.
+2. **The requirements decision register needed synchronization.** The supplied PDF marks some choices as unconfirmed, while the earlier `docs/requirements.md` presented them as “final team decisions.” The Markdown has since been revised to preserve these as open questions. Examples from the earlier version:
    - Agent-assisted payment funding: Markdown says an agent's pre-funded float wallet; the text file lists the funding source as open.
    - Promotion overlap: Markdown says one active promoted biller; the text file says not to infer a global one-promotion limit.
    - Settlement precedence: Markdown says a confirming settlement immediately completes an `Unknown` payment and cancels retries; the text file calls this proposal unconfirmed.
    - Authentication: Markdown proposes JWT and roles as a team decision; the text file says the mechanism/permissions remain open.
    - Decimal precision/rounding details are implementation choices not specified by the brief; distinguish them from confirmed team decisions.
-3. The Markdown says NFR tests/reports must measure targets in Phase 2. That does not resolve the official Section 3.3 Phase 1 measurement wording; no measurement output is present.
-4. The Markdown has only three clarifying questions and treats their answers as decisions; the text file has a larger open-question register. The “one active promotion” and “settlement precedence” answers are especially important because they could alter behavior.
+3. The NFR documentation now records the brief's Phase 1 measurement requirement and reports that no payment-domain results exist.
+4. The requirements Markdown now includes the nine open questions from the supplied PDF's decision register. The “one active promotion” and “settlement precedence” answers remain unconfirmed because they could alter behavior.
 
-**Status:** Requirements Markdown is substantially complete, but the paired PDF, document consistency, and decision provenance are not complete. The prior `PROJECT_AUDIT_REPORT.md` classification “PDF report: PASS locally” is superseded by this file-level check.
+**Status:** A valid PDF and updated requirements Markdown are present. Course upload, team confirmation of decisions, and measured NFR results remain outstanding.
 
 ## 4. NFR evidence
 
@@ -123,7 +147,7 @@ These are design completeness/consistency issues, not evidence that Phase 2 beha
 
 ### AI design corrections
 
-The prompt log claims two initial AI errors/corrections. The current source contains `agent_id` in the ER, but this workspace has no Git history and the authenticated PR records could not be inspected. The log itself says PR #5 does not prove the initial answer was wrong and PR #6 does not prove the Mermaid syntax error was AI-generated. Thus **zero of the two claimed wrong-first-answer examples was independently verified in this audit**. Team confirmation and source evidence are still needed.
+The prompt log claims two initial AI errors/corrections. The current source contains `agent_id` in the ER, but the available local history does not contain the original AI answers; authenticated PR records were not inspected in this update. The log itself says PR #5 does not prove the initial answer was wrong and PR #6 does not prove the Mermaid syntax error was AI-generated. Thus **zero of the two claimed wrong-first-answer examples was independently verified in this audit**. Team confirmation and source evidence are still needed.
 
 ## 6. Docker audit
 
@@ -170,14 +194,14 @@ The README references `https://github.com/Yosef-Ibrahim/Pay-link.git` and PR #5/
 
 Before this audit, `docs/prompt-log.md` had nine entries; this audit appends a tenth factual entry. Entries contain the expected table fields and more than five records. The two claimed first-answer corrections are not verified: P-02 describes a requirements clarification and references PR #5 but lacks the first response; P-03 describes an ER correction but has no corroborating commit/PR accessible here. Team/tool details and historical dates cannot be independently checked from this workspace.
 
-The PDF export claim in the earlier submission entry was corrected to record the actual parse failure. The prompt log must retain that correction and avoid converting claims into confirmed team decisions without evidence.
+The earlier PDF export error remains in the historical prompt record; the new P-14 entry records that the supplied source PDF replaced the invalid artifact and was parsed successfully. The prompt log distinguishes user-reported model names from independently verified model-to-prompt history.
 
 ## 10. Source code and architecture
 
 - FastAPI application: `src/paylink/main.py`; only `GET /health` and `GET /ready` are implemented. The test suite verifies their expected payloads, a mocked database failure, `/docs`, OpenAPI, and a 404 route.
 - SQLAlchemy: `src/paylink/database.py` creates an engine from `DATABASE_URL`, with a local-development default, `pool_pre_ping=True`, and `SELECT 1` readiness check.
 - Six package directories exist (`accounts_wallet`, `biller_catalog`, `biller_integration`, `fees_commissions`, `notifications`, `payment_processing`), each currently a boundary/package only. No business interface, module behavior, or per-module tests exist. Whether Section 3.1's test/public-interface clause is a Phase 1 skeleton requirement or Phase 2 implementation detail is not explicit; obtain instructor clarification rather than inventing interfaces.
-- `docs/architecture.md` describes a modular monolith and the FastAPI-to-database direction. The brief specifically asks to **design a layered or hexagonal modular monolith in Phase 1**; the document does not identify a layered/hexagonal structure, layers/ports, or a component boundary view. This is a partial architecture-design gap.
+- `docs/architecture.md` describes the hexagonal modular-monolith style, layers, dependency direction, and module boundaries; `docs/design/architecture.mmd` provides the editable component view. This closes the earlier architecture-documentation gap; no business module implementation is claimed.
 - No auth, business API, UI, payment models, or business tables exist. The brief's Phase 2 working-system scope explains these absences; do not claim the application implements the 28 stories.
 - `.gitignore` and `.dockerignore` now exclude `.env*` while allowing `.env.example`. Compose requires DB connection settings from the process environment rather than embedding credentials. No root `.env*` file was present during inspection.
 
@@ -214,7 +238,7 @@ Coverage was **100% of 24 measured statements in the Phase 1 skeleton**. It is n
 
 ## 13. Clean-clone acceptance test
 
-**BLOCKED / NOT VERIFIED.** There is no Git checkout in the workspace; anonymous remote access fails, GitHub CLI is absent, and the credential prompt for `git ls-remote` could not be completed. Local Docker runtime now passes (§23), but no temporary clone was created and no `phase-1` tag was checked out. The unrelated/shared Swagger page at `127.0.0.1:8000` is not used as evidence; current Docker requests were served by the verified Compose API on that port.
+**BLOCKED / NOT VERIFIED.** The current local checkout is `feature/docker-foundation` at `90ded64`, and no local `phase-1` tag exists. GitHub CLI is absent; the earlier audit's anonymous remote/API access and credential checks did not verify hosted acceptance. Local Docker runtime passes (§23), but no temporary clean clone was created and no `phase-1` tag was checked out. The unrelated/shared Swagger page at `127.0.0.1:8000` is not used as evidence; current Docker requests were served by the verified Compose API on that port.
 
 The official “done when” criterion—clone the `phase-1` tag, run Compose, see the application start, and see a green pipeline—has not been demonstrated.
 
@@ -222,19 +246,19 @@ The official “done when” criterion—clone the `phase-1` tag, run Compose, s
 
 | ID | Official requirement | Required phase | Repository evidence | Runtime/test evidence | Status | Missing work |
 |---|---|---|---|---|---|---|
-| P1-01 | Requirements PDF and `/docs/requirements.md` | Phase 1 | Markdown exists; `.pdf`-named artifact contains plain text and differs from Markdown | `pypdf` parse fails | BLOCKED | Reconcile content; generate and open a real PDF |
-| P1-02 | Problem summary, stakeholders, ambiguities/decisions | Phase 1 | All sections exist in Markdown; decision provenance/content conflicts exist across files | Document review only | PARTIAL | Confirm team decisions and synchronize both formats |
-| P1-03 | At least 25 GWT stories, all Must stories, priorities | Phase 1 | 28 FR-1–FR-28 stories and priorities in Markdown | No business runtime is required to prove documentation | PASS as Markdown content; PDF pack incomplete | Include synchronized content in a valid PDF |
+| P1-01 | Requirements PDF and `/docs/requirements.md` | Phase 1 | Markdown and user-supplied PDF are present | Replacement parses as a 17-page PDF; upload and full content alignment not verified | PARTIAL | Review alignment and upload the valid PDF |
+| P1-02 | Problem summary, stakeholders, ambiguities/decisions | Phase 1 | Sections and open-decision register exist in Markdown | Document review only | PARTIAL | Confirm proposed choices with the team and record approved decisions |
+| P1-03 | At least 25 GWT stories, all Must stories, priorities | Phase 1 | 28 FR-1–FR-28 stories and priorities in Markdown | No business runtime is required to prove documentation | PASS as Markdown content; PDF alignment not verified | Confirm the PDF contains the synchronized requirements |
 | P1-04 | Six measurable NFRs; §3.3 also says measure them in Phase 1 | Phase 1 / timing ambiguity | Six targets/methods documented | No results; required domain behavior not implemented | PARTIAL / AMBIGUOUS | Get instructor ruling; provide results if Phase 1 measurements are required |
 | P1-05 | Six editable design sources | Phase 1 | All six `.mmd` files exist | No Mermaid parser/renderer available | PARTIAL | Render all six; fix cross-diagram omissions |
-| P1-06 | Layered or hexagonal modular-monolith design | Design in Phase 1 | `docs/architecture.md` says modular monolith and shows basic dependency direction | Static document review | PARTIAL | Name and document layers or ports/adapters and boundaries |
+| P1-06 | Layered or hexagonal modular-monolith design | Design in Phase 1 | `docs/architecture.md` documents hexagonal style, layers, dependencies, and boundaries; editable component diagram exists | Static document review | PASS as architecture documentation | Team review/approval; implementation remains outside this design deliverable |
 | P1-07 | Dockerfile + Compose start empty API and database | Phase 1 | Dockerfile, API/db services, env-based configuration, health checks, named volume | Image build, both healthy services, PostgreSQL query/migration, endpoints, and volume persistence verified in §23 | PASS locally | Repeat from the intended clean `phase-1` tag and retain clone/CI evidence for P1-12 |
 | P1-08 | GitHub Actions builds, lints, and tests on every push | Phase 1 | Four jobs exist; `push` filter only includes `main` | YAML/static checks pass; no hosted run | PARTIAL; trigger does not meet every-push wording | Run on all required pushes and observe hosted success |
 | P1-09 | Protected `main`, PR rules, teammate review | Phase 1 | README describes intended workflow; no repository settings evidence | GitHub access unavailable | NOT VERIFIED | Verify settings, review records, and required checks |
-| P1-10 | Prompt log ≥5 entries, including 2 real wrong-first-answer/improved-prompt cases | Phase 1 | Nine entries before this audit; two cases are claims | No accessible source history/PR evidence for the original errors | PARTIAL | Team confirms both and supplies source/prompt evidence |
-| P1-11 | Tag repository `phase-1`, containing deliverables | Phase 1 | No local Git metadata; no accessible tag list | Not verified | NOT VERIFIED | Inspect/create tag only with owner authorization |
+| P1-10 | Prompt log ≥5 entries, including 2 real wrong-first-answer/improved-prompt cases | Phase 1 | Fourteen entries now recorded; two historical cases remain claims | No source evidence for the original errors was inspected in this update | PARTIAL | Team confirms both and supplies source/prompt evidence |
+| P1-11 | Tag repository `phase-1`, containing deliverables | Phase 1 | Local checkout available; no local `phase-1` tag | Not verified remotely | NOT VERIFIED | Create tag only after deliverables and CI are ready; verify target and hosted visibility |
 | P1-12 | Teammate clean-clone, Compose startup, green pipeline on tag | Phase 1 acceptance | README instructions and verified local Docker foundation | Local runtime passes; clean clone/tag and hosted pipeline were not run | BLOCKED | Produce clone log and green-run evidence for the intended tag |
-| P1-13 | Upload one PDF report to course page | Phase 1 | No upload receipt; local PDF artifact is invalid | Not verified | BLOCKED | Generate valid PDF and record upload evidence |
+| P1-13 | Upload one PDF report to course page | Phase 1 | Valid replacement PDF is present; no upload receipt | Not verified | BLOCKED | Upload valid PDF and record upload evidence |
 | P1-14 | Six modules have packages, tests, and clear interfaces (§3.1 timing unclear) | Phase scope AMBIGUOUS | Six package folders; no module-level tests/contracts | Not applicable to current health-only runtime | AMBIGUOUS | Ask instructor whether minimal contracts/test stubs are due on Phase 1 tag |
 
 ### FR-1–FR-28 traceability
@@ -276,7 +300,7 @@ All rows below are requirements-pack items for Phase 1; working behavior belongs
 
 | Category | Maximum points | Evidence found | Status | Remaining work |
 |---|---:|---|---|---|
-| Requirements | 10 | 28 prioritized GWT stories, stakeholders, six NFR targets, decisions/questions; invalid PDF and conflicting decisions; no NFR results | PARTIAL | Resolve content, valid PDF, clarify NFR timing |
+| Requirements | 10 | 28 prioritized GWT stories, stakeholders, six NFR targets/methods, valid supplied PDF; decisions and measurements remain open | PARTIAL | Confirm decisions/NFR evidence expectations and upload PDF |
 | Diagrams | 10 | Six Mermaid sources; lifecycle broadly aligned; cross-diagram gaps; no render evidence | PARTIAL | Reconcile diagrams and verify render |
 | Docker and first CI | 5 | Docker build/runtime and local API/database checks pass; CI push only on `main`; hosted run unverified | PARTIAL | Correct trigger; execute clean-clone Docker/CI acceptance |
 | Prompt log | 5 | At least five structured entries; two correction claims without independently verifiable first answers | PARTIAL | Confirm and substantiate both entries |
@@ -287,14 +311,14 @@ All rows below are requirements-pack items for Phase 1; working behavior belongs
 | ID | Severity | Finding and evidence | Why it matters / blocks submission | Recommended action |
 |---|---|---|---|---|
 | F-01 | **CRITICAL** | Acceptance proof is incomplete: no clean clone or green pipeline on `phase-1`; local Compose runtime now passes, but hosted GitHub access remains unavailable. | The brief defines clone/start/green-pipeline evidence as the Phase 1 “done when” gate; readiness cannot be asserted. | Run the verified Docker workflow from the intended tag in an authorized clone and retain logs/run URL. |
-| F-02 | **HIGH** | Required requirements/design “PDF” is plain text and fails PDF parsing; Markdown/text-export content conflicts. | Required PDF deliverable is not valid or verifiably submission-ready. | Resolve requirements content first, generate an actual PDF, open/parse it, then upload and record receipt. |
+| F-02 | **RESOLVED / upload pending** | The original PDF was plain text and failed parsing; the replacement supplied by the user parses as 17 pages. | A valid file is present; course submission is still not evidenced. | Review alignment with Markdown, upload the replacement, and retain the portal receipt. |
 | F-03 | **HIGH** | CI `push` trigger is limited to `main`; no tag trigger. | Does not run for every push as the Phase 1 brief says; tag pipeline evidence is absent. | Adjust triggers to cover required pushes and determine whether `phase-1` needs an explicit tag run; then verify hosted results. |
 | F-04 | **HIGH** | Markdown presents agent funding, promotion overlap, settlement precedence, and JWT choices as team decisions while the PDF-text register labels these unresolved/proposed. | Requirements may encode unapproved or contradictory behavior; this also affects diagrams and later implementation. | Have the team confirm decisions; preserve open questions where not confirmed; synchronize MD/PDF. |
 | F-05 | **HIGH** | Protected branch, PR review/check rules, repository access, tag, and upload are not verified. | These are Phase 1 delivery requirements, not local file properties. | Repository owner supplies settings/review/tag evidence; do not claim completion from README. |
 | F-06 | **HIGH** | Six NFR targets are documented, but no measurement results exist; §3.3 says measure in Phase 1 while §4's Phase 1 deliverable wording is less explicit. | Explicit technical requirement is unresolved and no number/evidence is shown. | Ask instructor which Phase 1 measurements are expected; produce supported results or record the approved phase boundary. |
 | F-07 | **MEDIUM** | Domain and ER diagrams omit/mismatch reconciliation, attempts, idempotency, required inputs, and completed-refund request concepts; agent funding note is unconfirmed. | The 10-point diagram rubric requires correct, mutually consistent designs. | Reconcile entities/flows with confirmed requirements and review every relationship. |
 | F-08 | **MEDIUM** | No Mermaid parser/renderer was available; syntax and renderability are unverified. | Editable text alone does not prove required diagrams render. | Run a Mermaid renderer on all six sources and retain output or CI evidence. |
-| F-09 | **MEDIUM** | Architecture doc names a modular monolith but does not explicitly define a layered or hexagonal design. | Section 3.4 explicitly requires that design choice in Phase 1. | Document the selected architecture style, layers/ports/adapters, dependencies, and module boundaries. |
+| F-09 | **RESOLVED IN DOCUMENTATION** | `docs/architecture.md` now defines the hexagonal modular-monolith style, layers, dependency direction, and module boundaries. | The architecture requirement now has a design document and diagram; business implementation remains Phase 2. | Review/approve the design as a team and keep module implementations within these boundaries. |
 | F-10 | **MEDIUM** | Prompt log has two claimed wrong-answer corrections, but original answers/improved prompts and corroborating history are unavailable. | The rubric requires two actual, honestly documented corrections. | Ask the named team members to confirm and supply source/prompt evidence; do not fabricate. |
 | F-11 | **LOW** | `.gitignore` initially omitted `.env.*`; the Docker follow-up added `.env.*` exclusion and preserved an `.env.example` exception. | Environment files can contain credentials and should not be committed. | RESOLVED in the Docker follow-up; confirm with `git check-ignore` when a Git checkout is available. |
 
@@ -304,14 +328,14 @@ The following seven Markdown reports have been merged into this document: `PHASE
 
 | Consolidated source | Where its evidence is retained | Reconciliation applied |
 |---|---|---|
-| `PROJECT_AUDIT_REPORT.md` | §§1–16 and §24 | The old “Requirements export: PASS locally” claim is superseded: the actual `.pdf`-named artifact fails PDF parsing. Phase 2 work is kept separate from Phase 1. |
+| `PROJECT_AUDIT_REPORT.md` | §§1–16 and §24 | The original PDF parse failure is retained as historical evidence; the user-supplied replacement now parses as 17 pages. Phase 2 work is kept separate from Phase 1. |
 | `PHASE1_TESTING_REPORT.md` | §§12, 19, and 20 | The reproduced full collection is 9 passed and 7 skipped; current format check reports 26 files, not the older 24-file count. |
 | `DOCKER_RUNTIME_VERIFICATION_REPORT.md` | §§6, 19, and 23 | Its original environment check was accurate at that attempt; a later absolute-path Docker check and full runtime verification supersede the blocked result. Static YAML alone is not runtime proof. |
 | `POSTGRESQL_INTEGRATION_REPORT.md` | §§11, 19, and 21 | Seven PostgreSQL tests were collected but skipped; no PostgreSQL runtime result is claimed. |
 | `GITHUB_ACTIONS_CI_REPORT.md` | §§7–8, 19, and 22 | The main-only push filter is explicitly recorded as a mismatch with “every push”; no hosted run is claimed. |
 | `PHASE1_REMAINING_TASKS.md` | §18 | Phase-boundary decisions and owner/access blockers remain explicit; Phase 2 implementation is excluded. |
 | `PHASE1_EVIDENCE_CHECKLIST.md` | §19 | A single consolidated evidence gate is retained here. |
-| `README.md` and `docs/prompt-log.md` | §§9, 17, and 23 | The invalid-PDF claim was corrected; prompt-log entries P-10 through P-13 record the audit, consolidation, and Docker follow-ups. |
+| `README.md` and `docs/prompt-log.md` | §§9, 17, and 23 | The original invalid-PDF finding and later replacement are both recorded; P-14 documents the correction after P-10 through P-13. |
 
 Earlier status claims are not treated as stronger evidence than the latest direct check. In particular, a report that says a check passed does not replace execution output, a rendered diagram, a GitHub run, a Docker runtime, or a valid PDF.
 
@@ -341,11 +365,11 @@ This action plan is Phase 1 work only. It does not authorize implementation of P
 |---|---|---|
 | Official brief | PRESENT: 16-page source PDF at repository root | Use as scope/grading authority. |
 | Requirements Markdown | PARTIAL | Reconcile decision provenance and open questions with the valid PDF. |
-| Requirements/design PDF | INVALID FILE | Replace the plain-text `.pdf` artifact with a real, readable PDF; parse/open and compare it with Markdown. |
+| Requirements/design PDF | REPLACED; UPLOAD PENDING | User-supplied PDF parses as 17 pages; review against Markdown and upload it. |
 | Requirements pack | PARTIAL | Twenty-eight stories and six NFR targets exist; resolve document conflicts and NFR measurement timing. |
 | Six editable diagram sources | PRESENT; consistency PARTIAL | Reconcile missing entities/flows and unconfirmed wallet-funding assumptions. |
 | Diagram parse/render evidence | NOT VERIFIED | Parse and render all six; retain outputs/logs. |
-| Architecture design | PARTIAL | Name the required layered or hexagonal modular-monolith structure, layers/ports, boundaries, and dependencies. |
+| Architecture design | DOCUMENTED | Hexagonal modular-monolith style, layers, boundaries, dependencies, and editable component diagram are present; team review remains useful. |
 | Module interfaces/tests and 10-table schema timing | AMBIGUOUS | Get instructor ruling; current package folders and ERD do not provide module contracts/tests or business tables. |
 | Dockerfile | PASS | Built successfully with Docker Desktop Engine. |
 | Compose stack | PASS LOCALLY | `docker compose config --quiet` and `docker compose up --build -d` passed; both services became healthy; health/readiness, PostgreSQL query/migration, and restart persistence verified. |
@@ -363,7 +387,7 @@ This action plan is Phase 1 work only. It does not authorize implementation of P
 | Green pipeline | NOT VERIFIED | Verify build, lint, test, and required jobs on the intended commit/tag. |
 | Course upload | NOT VERIFIED | Upload the valid PDF and retain the portal receipt. |
 
-Do not mark Phase 1 complete until the invalid PDF is replaced, requirement decisions are synchronized, the CI trigger requirement is met, and required clean-clone/runtime/hosted evidence is available. If phase timing remains ambiguous, retain the instructor's written decision with the evidence package.
+Do not mark Phase 1 complete until requirement decisions are confirmed, the CI trigger requirement is met, and required clean-clone/runtime/hosted evidence is available. Upload the valid replacement PDF and retain its receipt. If phase timing remains ambiguous, retain the instructor's written decision with the evidence package.
 
 ## 20. Consolidated local testing record
 
@@ -446,7 +470,7 @@ Pushes and pull requests targeting `main`, plus `workflow_dispatch`, are configu
 | Push, pull-request, manual dispatch | NOT VERIFIED; no event was triggered |
 | Coverage enforcement | No minimum threshold configured; coverage output is generated only |
 
-The workspace has no Git checkout and `gh` is absent. Anonymous GitHub API calls returned 404; GitHub Actions MCP access failed with a parameter-header mismatch; read-only `git ls-remote` could not proceed because the credential prompt was unavailable/cancelled and was not retried. No push, pull request, merge, repository settings change, or hosted-run inspection was performed. Repository visibility, instructor/TA access, branch protection, review rules, required checks, tag target/content, and green pipeline status remain unverified.
+The current local Git checkout is available, but `gh` is absent. Earlier anonymous GitHub API calls returned 404; GitHub Actions MCP access failed with a parameter-header mismatch; a prior read-only `git ls-remote` attempt could not proceed because the credential prompt was unavailable/cancelled. No push, pull request, merge, repository settings change, or hosted-run inspection was performed in this audit. Repository visibility, instructor/TA access, branch protection, review rules, required checks, remote tag target/content, and green pipeline status remain unverified.
 
 ## 23. Docker configuration and runtime evidence
 
@@ -501,10 +525,10 @@ The local Task 5 runtime checks are now complete. Hosted GitHub CI, a clean clon
 - The earlier codebase audit recorded no critical/high vulnerability in the limited two-endpoint skeleton, and listed development-only database credentials as low risk. This is a limited prior audit note, not a comprehensive security review. No production secret or business authentication/payment code was present to assess.
 - The Docker follow-up removed literal database credentials from Compose and added `.env.*` to `.gitignore`; `.venv313/` and environment files are also excluded from Docker build context.
 - The prior project-audit remaining-work list included Phase 2 features, schema, endpoints, patterns, hard cases, and NFR measurements. Those are not classified as Phase 1 implementation failures here; only instructor-clarified timing requirements may change that boundary.
-- README and prompt-log PDF-export statements were corrected to record that the local `.pdf`-named artifact is invalid. The prompt log now has thirteen entries, including P-10 (audit), P-11 (report consolidation), P-12 (Docker PATH follow-up), and P-13 (Task 5 runtime verification); the two historical AI-correction examples remain unverified.
+- README and prompt-log PDF-export statements were corrected to record the original invalid `.pdf`-named artifact; the user supplied and replaced it with a valid PDF in P-14. The prompt log now has fourteen entries, including P-10 through P-14; the two historical AI-correction examples remain unverified.
 
 ## 25. Final verdict
 
-**Official Phase 1 acceptance criteria are not currently satisfied or evidenced.** Requirements Markdown and editable design sources are present, local foundation tests pass, and the Docker foundation now passes local build/runtime/database/health verification. The invalid PDF, unresolved requirements conflicts, incomplete CI push coverage, unverified hosted pipeline/repository controls/tag and clean-clone acceptance, and unproven prompt corrections prevent a confident Phase 1 sign-off.
+**Official Phase 1 acceptance criteria are not currently satisfied or evidenced.** Requirements Markdown, a valid 17-page PDF, copied NFRs, and editable design sources are present; local foundation tests pass; the architecture document describes the intended hexagonal modular monolith. Course upload, unconfirmed requirements decisions, NFR measurements, incomplete CI push coverage, unverified hosted pipeline/repository controls/tag and clean-clone acceptance, and unproven historical prompt corrections prevent a confident Phase 1 sign-off.
 
 Do not treat the Phase 2 working system (wallet/payment features, 20 endpoints, business schema, biller mocks, patterns, hard-case behavior, or domain coverage) as required Phase 1 implementation unless the instructor clarifies otherwise. The Docker status is based on actual runtime evidence in §23; hosted CI and clean-clone acceptance still require their own evidence. Do not tag or submit based only on static YAML, SQLite tests, or a 100% coverage number for 24 skeleton statements.
