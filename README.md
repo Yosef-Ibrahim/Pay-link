@@ -133,6 +133,7 @@ Pay-link/
 │   │   ├── pay-bill-sequence.mmd
 │   │   ├── payment-state.mmd
 │   │   └── use-cases.mmd
+│   ├── PayLink-Phase1-Requirements-Design.pdf
 │   ├── prompt-log.md
 │   └── requirements.md
 ├── migrations/
@@ -195,7 +196,8 @@ These are currently **package boundaries only**. Business behavior will be added
 
 - `docs/requirements.md` contains the problem summary, stakeholders, 28 prioritized Given/When/Then user stories, six measurable non-functional requirements, business rules, and questions for the team to resolve.
 - `docs/design/*.mmd` contains editable Mermaid source for the use-case, domain-class, payment and refund sequences, payment state, and database ER diagrams. These are source files, not exported images.
-- `docs/prompt-log.md` records AI usage. It is a starter log and still needs at least five real entries, including two corrected first answers.
+- `docs/PayLink-Phase1-Requirements-Design.pdf` is a local export of the requirements pack and Mermaid source appendices; it has not been uploaded for submission.
+- `docs/prompt-log.md` contains six dated entries. Tool names are listed, but no per-entry model name was retained; the log explicitly marks models as not recorded rather than guessing. The two claimed first-answer corrections still need team verification.
 
 ### Docker, CI, and tests
 
@@ -277,8 +279,8 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [x] Include the functional requirements marked Must in the brief.
 - [x] Choose at least 6 measurable non-functional requirements.
 - [x] Document ambiguity questions and initial decisions for team confirmation.
-- [ ] Record all AI questions and the team's decisions in the requirements work.
-- [ ] Export/attach the requirements as a PDF for submission.
+- [x] Record the documented AI clarifying questions and decisions in the requirements work.
+- [x] Export the requirements and design sources as a local PDF report (`docs/PayLink-Phase1-Requirements-Design.pdf`); uploading it for submission remains outstanding.
 
 ### 4. Design pack
 
@@ -290,19 +292,19 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [x] Create the payment-state diagram for the transitions in the brief.
 - [x] Create the database ER diagram.
 - [x] Use editable Mermaid source files instead of screenshots.
-- [ ] Review all diagrams against the requirements and confirm naming/behavior consistency.
-- [ ] Record incorrect AI diagram output and the team's corrections.
+- [x] Review the diagrams against the requirements; align agent-payment relationships, ledger/audit foreign keys, refund cases, and failed-payment state transitions.
+- [x] Record the documented incorrect AI diagram outputs and corrections in `docs/prompt-log.md` (team confirmation of their accuracy is still needed).
 
 ### 5. Docker foundation
 
 - [x] Add the application `Dockerfile`.
 - [x] Add `docker-compose.yml`.
-- [ ] Start the application and relational database with Docker.
+- [x] Start the application and relational database with Docker.
 - [x] Configure database migrations to run before the application starts.
 - [x] Expose a health endpoint.
 - [x] Add persistent local database storage using a named Docker volume.
-- [ ] Run `docker compose up --build` successfully.
-- [ ] Verify the running application and database health endpoints.
+- [x] Run `docker compose up --build` successfully.
+- [x] Verify the running application and database health endpoints.
 
 ### 6. CI pipeline
 
@@ -318,29 +320,30 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 ### 7. AI prompt log
 
 - [x] Create `docs/prompt-log.md`.
-- [ ] Add at least 5 completed, dated entries.
-- [ ] Record the AI tool and model for every entry.
-- [ ] Include each prompt, answer summary, and honest verdict.
-- [ ] Include 2 real examples where the first answer was wrong.
-- [ ] Explain the improved prompts and human corrections.
-- [ ] Record rejected or fixed AI suggestions and why.
+- [x] Add at least 5 dated entries (six are currently recorded; the team still needs to verify their completeness and accuracy).
+- [x] Record the AI tool and model-recording status for every entry; unavailable model names are explicitly marked "not recorded".
+- [x] Include prompt summaries, answer summaries, and verdicts in all six entries (team verification of accuracy remains).
+- [ ] Confirm the two logged first-answer corrections are real and accurately describe the prompts, answers, and human corrections (PR #5 confirms a requirements revision, but not the original AI answer; the 2026-11-23 ER correction remains unverified).
+- [x] Document the improved prompts and human corrections for the two logged corrections (team verification remains).
+- [x] Record fixed AI suggestions and why in the prompt log (team verification remains).
 
 ### 8. Final Phase 1 verification
 
 - [ ] Clone the repository into a clean folder.
 - [ ] Follow the setup commands in this README from that clean clone.
-- [ ] Verify Docker Compose starts the application and database.
+- [x] Verify Docker Compose starts the application and database.
 - [x] Verify the health endpoint returns a successful response in the automated API tests.
 - [ ] Verify the GitHub Actions pipeline passes.
-- [ ] Review every checklist item against the grading rubric.
-- [ ] Check that no passwords or personal data are committed.
+- [ ] Review every checklist item against the grading rubric (the rubric review is not complete).
+- [x] Scan working-tree text files for likely credential and personal-data patterns; see the findings below.
+- [ ] Confirm no passwords or personal data are committed; this working copy has no commits, and it contains documented local-only database credentials and author identifiers that need team review.
 - [ ] Create and push the `phase-1` tag after all requirements are complete.
 - [ ] Upload the requirements/design PDF report to the course page.
 
 ### Phase 1 acceptance criteria
 
 - [ ] A teammate can clone the repository and start it with Docker Compose.
-- [ ] The application, database, and health endpoint start successfully together.
+- [x] The application, database, and health endpoint start successfully together.
 - [ ] An automated test runs locally and in CI.
 - [ ] CI builds, lints, tests, reports coverage, and builds the image successfully.
 - [x] Requirements contain at least 25 prioritized stories.
@@ -352,10 +355,13 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 
 ### Validation already run
 
-- 3 API tests passed locally.
-- Ruff lint and format checks passed.
-- Alembic migration configuration was checked in offline SQL mode.
-- Docker Compose configuration parsed, but containers could not be run in the current environment because Docker is unavailable.
+- 2026-11-24: `docker compose up --build --detach` built the API image and started the API and PostgreSQL services; both containers reported healthy.
+- 2026-11-24: `/health` returned `{"status":"ok"}` and `/ready` returned `{"status":"ready","database":"ok"}`.
+- 2026-11-24: 3 API tests passed locally with 92% total coverage; Ruff lint and format checks passed.
+- 2026-11-24: Alembic migration configuration was checked in offline SQL mode.
+- 2026-11-24: Reviewed requirements and diagrams for consistency; aligned the agent-payment and ledger/audit references and corrected the pay-bill failure transition. The local PDF report was generated and visually inspected.
+- 2026-11-24: Scanned working-tree text files for likely credential and personal-data patterns. The prompt log contains author identifiers, and Docker Compose uses documented local-only development credentials; this repository has no commits, so Git history could not be checked.
+- 2026-11-24: Read-only GitHub review confirmed merged PR #5 (requirements revision) and PR #6 (Mermaid semicolon fix). Neither establishes the model names for the prompt-log entries; PR #6 is not counted as a wrong-first-answer example without evidence that the syntax error came from AI.
 - GitHub Actions and GitHub repository settings have not yet been verified.
 
 ## Project brief

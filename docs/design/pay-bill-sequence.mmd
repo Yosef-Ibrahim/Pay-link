@@ -9,6 +9,7 @@ sequenceDiagram
     participant Biller
     participant Notify as Notifications
 
+    Note over Payment,Wallet: Agent-assisted payments use the agent's pre-funded wallet and credit 40% of the service fee as commission.
     Customer->>API: Inquire (service, customer inputs)
     API->>Adapter: Map inquiry to biller protocol
     Adapter->>Biller: Inquiry request
@@ -34,8 +35,9 @@ sequenceDiagram
         Biller-->>Adapter: Failure reason
         Adapter-->>Payment: Normalized failure
         Payment->>Wallet: Release hold
+        Payment->>Payment: Transition Failed -> Refunded
         Payment->>Notify: Queue failure messages
-        Payment-->>API: Failed
+        Payment-->>API: Refunded
     else Biller times out
         Adapter-->>Payment: Timeout
         Payment-->>API: Unknown - keep funds held

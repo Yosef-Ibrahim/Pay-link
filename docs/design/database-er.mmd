@@ -4,6 +4,7 @@ erDiagram
     WALLETS ||--o{ LEDGER_ENTRIES : records
     CUSTOMERS ||--o{ PAYMENTS : initiates
     AGENTS o|--o{ PAYMENTS : assists
+    PAYMENTS o|--o{ LEDGER_ENTRIES : records
     BILLERS ||--o{ BILLER_SERVICES : offers
     BILLER_SERVICES ||--o{ REQUIRED_INPUTS : requires
     BILLER_SERVICES ||--o{ FEE_RULES : uses
@@ -35,7 +36,7 @@ erDiagram
     LEDGER_ENTRIES {
       uuid id PK
       uuid wallet_id FK
-      uuid payment_id
+      uuid payment_id FK
       decimal amount
       string entry_type
       datetime created_at
@@ -43,6 +44,7 @@ erDiagram
     PAYMENTS {
       uuid id PK
       uuid customer_id FK
+      uuid agent_id FK
       uuid service_id FK
       string reference
       decimal amount
@@ -99,8 +101,8 @@ erDiagram
     }
     AUDIT_RECORDS {
       uuid id PK
-      uuid payment_id
-      uuid wallet_id
+      uuid payment_id FK
+      uuid wallet_id FK
       string actor
       string reason
       datetime occurred_at

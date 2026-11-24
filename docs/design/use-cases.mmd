@@ -12,6 +12,8 @@ flowchart LR
         Catalog([Browse billers])
         Inquiry([Inquire about bill])
         Pay([Pay bill])
+        Refund([Request completed-payment refund])
+        ReviewRefund([Review refund request])
         Notify([Receive outcome notification])
         Search([Search payment history])
         Block([Block / unblock account])
@@ -25,10 +27,12 @@ flowchart LR
     Customer --> Catalog
     Customer --> Inquiry
     Customer --> Pay
+    Customer --> Refund
     Customer --> Notify
     Agent --> TopUp
     Agent --> Pay
     Support --> Search
+    Support --> ReviewRefund
     Support --> Block
     Support --> Reconcile
     Admin --> Manage
