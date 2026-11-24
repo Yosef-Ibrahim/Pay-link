@@ -26,11 +26,10 @@ test output when determining current status.
 The current checkout is `feature/docker-foundation`; the local branch has
 history, but no `phase-1` tag is present locally. The current rerun has
 **10 passed and 7 PostgreSQL integration tests skipped**, with Ruff lint and
-format checks passing. The all-branch workflow is configured. Run #28 confirmed
-that quality, unit, and PostgreSQL jobs pass, but its Docker Compose validation
-failed because CI did not provide required Compose variables; CI-only values
-have been added and a rerun is pending. Branch protection and tag acceptance
-remain unverified.
+format checks passing. The all-branch workflow is configured. Run #29 on this
+branch passed all four jobs after CI-only Compose values were added to fix run
+#28's missing-variable failure. Branch protection and tag acceptance remain
+unverified.
 
 ## 1. Executive summary
 
@@ -39,8 +38,8 @@ The official brief's 16-page source, [`PayLink Year Work Project - Student Brief
 That is not enough to claim Phase 1 acceptance:
 
 - At the time of the original audit, `docs/PayLink-Phase1-Requirements-Design.pdf` was plain text and failed parsing. It has since been replaced by the user-supplied 17-page PDF and parses successfully. Course upload remains unverified.
-- The workflow is statically parseable and its push trigger now covers all branches. Hosted run #28 passed quality, unit, and PostgreSQL jobs but failed Docker Compose validation because the required environment variables were unset; the workflow now supplies CI-only values and needs another hosted run.
-- A prior Docker runtime verification passed locally, but Docker CLI is unavailable in the current shell. Branch protection, repository visibility, staff access, the `phase-1` tag, and clean-clone Docker acceptance remain unverified. GitHub Actions integration tests passed in run #28; local PostgreSQL integration cases skip because no test database is configured.
+- The workflow is statically parseable and its push trigger now covers all branches. Hosted run #29 passed quality, unit, PostgreSQL, and Docker-build jobs. Run #28's Compose configuration failure due to missing variables was corrected with CI-only values.
+- A prior Docker runtime verification passed locally, but Docker CLI is unavailable in the current shell. Branch protection, repository visibility, staff access, the `phase-1` tag, and clean-clone Docker acceptance remain unverified. GitHub Actions PostgreSQL integration passed in run #29; local PostgreSQL integration cases skip because no test database is configured.
 - The original audit recorded 9 passed and 7 PostgreSQL integration tests skipped. A current rerun passes **10 tests**, skips the same 7 PostgreSQL tests, and reports 100% coverage of only 29 skeleton statements. This does not satisfy the brief's payment-domain or NFR evidence.
 - Requirements retain open questions requiring team/instructor decisions. Diagram sources were reconciled for the named missing concepts, but Mermaid rendering was not performed because no Mermaid CLI/renderer is installed.
 
@@ -173,9 +172,9 @@ The Docker CLI was not initially resolved by command name. A follow-up located D
 
 `.github/workflows/ci.yml` contains four jobs: quality (Ruff lint/format), unit tests/coverage, PostgreSQL 16 integration, and Docker build. The YAML parses and local static checks confirmed these jobs and triggers.
 
-**Trigger correction:** the workflow now has an unfiltered `push` trigger, so pushes to feature branches and tags also trigger CI. Pull requests targeting `main` and `workflow_dispatch` remain enabled. Run #28 triggered correctly. Quality, unit, and PostgreSQL jobs passed; Compose validation failed because `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `DATABASE_URL` were not provided. The workflow now supplies disposable CI-only values; a follow-up run is pending.
+**Trigger correction:** the workflow now has an unfiltered `push` trigger, so pushes to feature branches and tags also trigger CI. Pull requests targeting `main` and `workflow_dispatch` remain enabled. Run #28 triggered correctly but initially failed Compose validation because required variables were absent. CI-only placeholder values were added, and run #29 passed all four jobs: quality, unit tests, PostgreSQL integration, and Docker image build.
 
-Current local evidence: **10 tests pass and 7 PostgreSQL integration cases skip**; Ruff lint/format pass. Docker Compose runtime passed in the prior recorded verification (§23), but Docker CLI is unavailable in the current shell. Run #28 on this branch had three successful jobs and one failed Docker configuration job.
+Current local evidence: **10 tests pass and 7 PostgreSQL integration cases skip**; Ruff lint/format pass. The clean GitHub clone passed the unit/API tests. Hosted run #29 passed all four workflow jobs. Docker Compose runtime passed in the prior recorded verification (§23), but Docker CLI is unavailable in the current shell, so Compose setup was not rerun from the clean clone.
 
 ## 8. GitHub repository delivery
 
@@ -188,7 +187,7 @@ Current local evidence: **10 tests pass and 7 PostgreSQL integration cases skip*
 | Required status checks | NOT VERIFIED |
 | `phase-1` tag and target commit | NOT VERIFIED |
 | Required files included in tag | NOT VERIFIED |
-| Hosted workflow run/green status | Run #28 triggered on this feature branch; quality, unit, and PostgreSQL passed, Docker Compose validation failed; CI-only variable fix awaits rerun |
+| Hosted workflow run/green status | Run #29 on this feature branch passed quality, unit, PostgreSQL integration, and Docker build |
 | Requirements/design/Docker/CI/prompt-log issues | Issues #1 and #2 are closed (requirements and FastAPI setup); no issues exist yet for design, Docker, CI, or prompt log |
 
 Evidence limitations: the current local Git checkout is available and the feature branch was previously pushed; `gh` is absent. The available GitHub integration can read PRs, issues, and Actions but does not expose branch-protection or repository visibility settings and does not provide issue creation. A direct `git ls-remote` attempt failed due a network connection error. No branch protection, staff access, or course upload was changed or verified.
@@ -258,7 +257,7 @@ The official “done when” criterion—clone the `phase-1` tag, run Compose, s
 | P1-05 | Six editable design sources | Phase 1 | All six `.mmd` files exist | No Mermaid parser/renderer available | PARTIAL | Render all six; fix cross-diagram omissions |
 | P1-06 | Layered or hexagonal modular-monolith design | Design in Phase 1 | `docs/architecture.md` documents hexagonal style, layers, dependencies, and boundaries; editable component diagram exists | Static document review | PASS as architecture documentation | Team review/approval; implementation remains outside this design deliverable |
 | P1-07 | Dockerfile + Compose start empty API and database | Phase 1 | Dockerfile, API/db services, env-based configuration, health checks, named volume | Image build, both healthy services, PostgreSQL query/migration, endpoints, and volume persistence verified in §23 | PASS locally | Repeat from the intended clean `phase-1` tag and retain clone/CI evidence for P1-12 |
-| P1-08 | GitHub Actions builds, lints, and tests on every push | Phase 1 | Four jobs exist; unfiltered `push` trigger covers all branches | Run #28: quality/unit/PostgreSQL pass; Docker Compose config fails; CI-only env fix added | PARTIAL; fix needs a successful rerun | Observe all jobs succeeding on this branch |
+| P1-08 | GitHub Actions builds, lints, and tests on every push | Phase 1 | Four jobs exist; unfiltered `push` trigger covers all branches | Run #29: all four jobs passed on this branch | PASS for workflow trigger and hosted run | Keep branch checks green |
 | P1-09 | Protected `main`, PR rules, teammate review | Phase 1 | README describes intended workflow; no repository settings evidence | GitHub access unavailable | NOT VERIFIED | Verify settings, review records, and required checks |
 | P1-10 | Prompt log ≥5 entries, including 2 real wrong-first-answer/improved-prompt cases | Phase 1 | Fifteen entries now recorded; two historical cases remain claims | Original-answer evidence remains unavailable | PARTIAL | Team confirms both and supplies source/prompt evidence |
 | P1-11 | Tag repository `phase-1`, containing deliverables | Phase 1 | Local checkout available; no local `phase-1` tag | Not verified remotely | NOT VERIFIED | Create tag only after deliverables and CI are ready; verify target and hosted visibility |
@@ -307,7 +306,7 @@ All rows below are requirements-pack items for Phase 1; working behavior belongs
 |---|---:|---|---|---|
 | Requirements | 10 | 28 prioritized GWT stories, stakeholders, six NFR targets/methods, valid supplied PDF; decisions and measurements remain open | PARTIAL | Confirm decisions/NFR evidence expectations and upload PDF |
 | Diagrams | 10 | Six required Mermaid sources plus architecture and completed-refund sequences; related concepts manually aligned; no render evidence | PARTIAL | Parse/render every Mermaid source and retain evidence |
-| Docker and first CI | 5 | Docker runtime passed earlier; all-branch trigger configured; run #28 has three passing jobs and failed Compose validation | PARTIAL | Verify the CI-only variable fix and clean-clone Docker acceptance |
+| Docker and first CI | 5 | Prior Docker runtime passed; run #29 passed all four CI jobs; clean-clone Docker acceptance remains untested | PARTIAL | Verify Compose startup from a clean clone when Docker CLI is available |
 | Prompt log | 5 | At least five structured entries; two correction claims without independently verifiable first answers | PARTIAL | Confirm and substantiate both entries |
 | **Total** | **30** | No defensible points can be calculated from current runtime/host evidence | **NOT DETERMINED** | Complete missing evidence; grading belongs to course staff |
 
@@ -317,7 +316,7 @@ All rows below are requirements-pack items for Phase 1; working behavior belongs
 |---|---|---|---|---|
 | F-01 | **CRITICAL** | Acceptance proof is incomplete: no clean clone or green pipeline on `phase-1`; local Compose runtime now passes, but hosted GitHub access remains unavailable. | The brief defines clone/start/green-pipeline evidence as the Phase 1 “done when” gate; readiness cannot be asserted. | Run the verified Docker workflow from the intended tag in an authorized clone and retain logs/run URL. |
 | F-02 | **RESOLVED / upload pending** | The original PDF was plain text and failed parsing; the replacement supplied by the user parses as 17 pages. | A valid file is present; course submission is still not evidenced. | Review alignment with Markdown, upload the replacement, and retain the portal receipt. |
-| F-03 | **TRIGGER RESOLVED / CI FAILURE OPEN** | The unfiltered `push` trigger ran on the feature branch. Run #28's Compose configuration check failed because required variables were absent; CI-only values have been added to the step. | Pipeline is not green until the fix passes hosted CI. | Rerun CI and verify all four jobs pass. |
+| F-03 | **RESOLVED** | The unfiltered `push` trigger runs on the feature branch; run #29 passed all four CI jobs after adding CI-only Compose variables. | The every-push CI configuration and hosted run are verified on this branch. | Retain green status on later changes. |
 | F-04 | **OPEN / team confirmation pending** | The requirements Markdown now records agent funding, promotion overlap, settlement precedence, and JWT as open questions rather than confirmed decisions. | The relevant business behavior remains undecided by the team. | Confirm decisions with the team/instructor and update the register only with approved answers. |
 | F-05 | **HIGH** | Protected branch, PR review/check rules, repository access, tag, and upload are not verified. | These are Phase 1 delivery requirements, not local file properties. | Repository owner supplies settings/review/tag evidence; do not claim completion from README. |
 | F-06 | **HIGH** | Six NFR targets are documented, but no measurement results exist; §3.3 says measure in Phase 1 while §4's Phase 1 deliverable wording is less explicit. | Explicit technical requirement is unresolved and no number/evidence is shown. | Ask instructor which Phase 1 measurements are expected; produce supported results or record the approved phase boundary. |
@@ -337,7 +336,7 @@ The following seven Markdown reports have been merged into this document: `PHASE
 | `PHASE1_TESTING_REPORT.md` | §§12, 19, and 20 | It retains historical test output; the current rerun is 10 passed/7 skipped and 24 files formatted. |
 | `DOCKER_RUNTIME_VERIFICATION_REPORT.md` | §§6, 19, and 23 | Its original environment check was accurate at that attempt; a later absolute-path Docker check and full runtime verification supersede the blocked result. Static YAML alone is not runtime proof. |
 | `POSTGRESQL_INTEGRATION_REPORT.md` | §§11, 19, and 21 | Seven PostgreSQL tests were collected but skipped; no PostgreSQL runtime result is claimed. |
-| `GITHUB_ACTIONS_CI_REPORT.md` | §§7–8, 19, and 22 | The all-branch trigger ran; run #28's Compose check failed, and the CI environment fix awaits rerun. |
+| `GITHUB_ACTIONS_CI_REPORT.md` | §§7–8, 19, and 22 | Run #28 exposed missing Compose variables; the fix was applied and all four jobs passed on run #29. |
 | `PHASE1_REMAINING_TASKS.md` | §18 | Phase-boundary decisions and owner/access blockers remain explicit; Phase 2 implementation is excluded. |
 | `PHASE1_EVIDENCE_CHECKLIST.md` | §19 | A single consolidated evidence gate is retained here. |
 | `README.md` and `docs/prompt-log.md` | §§9, 17, and 23 | The original invalid-PDF finding and later replacement are both recorded; P-14 documents the correction after P-10 through P-13. |
@@ -379,7 +378,7 @@ This action plan is Phase 1 work only. It does not authorize implementation of P
 | Dockerfile | PASS | Built successfully with Docker Desktop Engine. |
 | Compose stack | PASS LOCALLY | `docker compose config --quiet` and `docker compose up --build -d` passed; both services became healthy; health/readiness, PostgreSQL query/migration, and restart persistence verified. |
 | Ignore/environment files | PASS | `.dockerignore` and `.gitignore` exclude `.env*` while preserving `.env.example`; Compose requires credentials from environment variables. |
-| CI workflow | PRESENT; ALL-PUSH TRIGGER CONFIGURED | Verify the successful hosted jobs for the updated branch workflow. |
+| CI workflow | PASS on `feature/docker-foundation` | Run #29 passed quality, unit tests, PostgreSQL integration, and Docker image build. |
 | Unit/API tests | PASS: 10 passed | Preserve reproducible command output; coverage covers only 29 skeleton statements. |
 | PostgreSQL integration tests | BLOCKED: 7 skipped | Run against a disposable local `paylink_test` database or inspect a hosted PostgreSQL service job. |
 | Static/quality/migration checks | PASS locally | Retain output if required by the submission evidence bundle. |
@@ -389,7 +388,7 @@ This action plan is Phase 1 work only. It does not authorize implementation of P
 | Protected `main` and PR rules | NOT VERIFIED | Capture protection rules, required reviews/checks, and teammate-review evidence. |
 | `phase-1` tag | NOT VERIFIED | Confirm tag exists, targets the intended commit, and contains required deliverables. |
 | Clean-clone acceptance | PARTIAL | Clean GitHub clone and unit/API tests passed; run dependency installation and Compose startup when Docker CLI is available. |
-| Green pipeline | NOT VERIFIED | Verify build, lint, test, and required jobs on the intended commit/tag. |
+| Green pipeline | PASS on feature branch | Run #29 passed all jobs; a run on the eventual `phase-1` tag remains outstanding. |
 | Course upload | NOT VERIFIED | Upload the valid PDF and retain the portal receipt. |
 
 Do not mark Phase 1 complete until requirement decisions are confirmed, the CI trigger requirement is met, and required clean-clone/runtime/hosted evidence is available. Upload the valid replacement PDF and retain its receipt. If phase timing remains ambiguous, retain the instructor's written decision with the evidence package.
@@ -417,7 +416,7 @@ Do not mark Phase 1 complete until requirement decisions are confirmed, the CI t
 | SQLite migration lifecycle | Temporary database upgrade/downgrade/re-upgrade passed | PASS; SQLite only |
 | Local application smoke test | This workspace was started on `127.0.0.1:8001` with temporary SQLite; `/health`, `/ready`, and `/openapi.json` returned expected results | PASS; not PostgreSQL/Docker |
 | Docker build/Compose runtime | Image built; API and PostgreSQL services healthy; direct query, migration, endpoints, and restart persistence passed | PASS; details in §23 |
-| Hosted workflow/repository checks | Main run #23 succeeded; feature run #28 failed only at Compose validation after other three jobs passed. CI-only env fix awaits rerun; repository visibility/settings remain unverified. | PARTIAL |
+| Hosted workflow/repository checks | Feature run #29 passed all four jobs. Repository visibility/settings remain unverified. | PARTIAL |
 
 Test command used for the unit suite:
 

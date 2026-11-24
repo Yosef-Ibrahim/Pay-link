@@ -260,7 +260,7 @@ contain business interfaces or implementations.
 - `tests/test_health.py` tests the health and readiness endpoints.
 - `tests/test_database.py` tests database-check success and failure; `tests/test_migrations.py` exercises the baseline migration cycle on temporary SQLite.
 - `tests/integration/` contains PostgreSQL-only integration tests. They have not yet been executed against a PostgreSQL server; see the PostgreSQL section in `PHASE1_FINAL_AUDIT_REPORT.md`.
-- `.github/workflows/ci.yml` defines separate quality, unit, PostgreSQL integration, and Docker-build jobs. Pushes to all branches now trigger the workflow; pull requests targeting `main` and manual dispatch are also configured. The updated trigger still needs a successful hosted run on this branch.
+- `.github/workflows/ci.yml` defines separate quality, unit, PostgreSQL integration, and Docker-build jobs. Pushes to all branches now trigger the workflow; pull requests targeting `main` and manual dispatch are also configured. Hosted run #29 passed all four jobs on this branch.
 - `PHASE1_FINAL_AUDIT_REPORT.md` is the consolidated audit, testing record, evidence checklist, and remaining-task report.
 
 ## Database migrations
@@ -301,7 +301,7 @@ This is the team's working checklist. Checked boxes mean the file/configuration 
 - [ ] Protect `main`.
 - [ ] Require pull-request reviews before merging.
 - [ ] Require the CI workflow to pass before merging in branch protection settings.
-- [ ] Create issues for requirements, design, Docker, CI, and the prompt log. Existing closed issues #1 and #2 cover requirements and FastAPI setup; there are no design, Docker, CI, or prompt-log issues yet.
+- [ ] Create issues for requirements, design, Docker, CI, and the prompt log. Existing closed issues #1 and #2 cover requirements and FastAPI setup; design, Docker, CI, and prompt-log issues still need creation. The available GitHub integration is read-only for issues and the browser is signed out.
 - [X] Work on a feature branch and merge through a pull request.
 
 ### 2. Application setup
@@ -385,7 +385,7 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [X] Configure automated API tests.
 - [X] Configure coverage reporting.
 - [X] Configure the Docker image build.
-- [ ] Confirm the hosted GitHub Actions workflow is green on this branch before creating the phase tag (run #28 failed Docker Compose validation because CI variables were missing; the workflow now supplies CI-only values and needs a rerun).
+- [X] Confirm the hosted GitHub Actions workflow is green on this branch before creating the phase tag (run [#29](https://github.com/Yosef-Ibrahim/Pay-link/actions/runs/45501914736) passed all four jobs).
 
 ### 7. AI prompt log
 
@@ -403,7 +403,7 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [ ] Follow all setup commands in this README from that clean clone; Docker Compose could not be run because Docker CLI is unavailable in this environment.
 - [X] Verify Docker Compose starts the application and database locally (see the runtime evidence above; clean-clone acceptance remains pending).
 - [X] Verify the health endpoint returns a successful response in the automated API tests.
-- [ ] Verify the updated GitHub Actions pipeline passes on this branch (run #28's quality, unit, and PostgreSQL jobs passed; Docker Compose validation failed).
+- [X] Verify the updated GitHub Actions pipeline passes on this branch (run #29 passed all four jobs).
 - [X] Review every checklist item against the grading rubric; remaining blockers are left unchecked below and detailed in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - [X] Scan working-tree text files for likely credential and personal-data patterns; see the findings below.
 - [ ] Confirm no passwords or personal data are committed; the working-tree scan does not cover the full branch history. Local credentials must be supplied through environment variables and author identifiers still need team review.
@@ -414,8 +414,8 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 
 - [ ] A teammate can clone the repository into a clean folder and start it with Docker Compose.
 - [X] The application, database, and health endpoint have started successfully together in local Docker verification; repeat from a clean clone for acceptance.
-- [X] An automated test runs locally and in CI for the current branch (unit and PostgreSQL CI jobs passed in run #28).
-- [ ] CI builds, lints, tests, reports coverage, and builds the image successfully on the current branch.
+- [X] An automated test runs locally and in CI for the current branch (unit and PostgreSQL CI jobs passed in run #29).
+- [X] CI builds, lints, tests, reports coverage, and builds the image successfully on the current branch (run #29).
 - [X] Requirements contain at least 25 prioritized stories.
 - [X] At least 6 non-functional requirements are measurable.
 - [X] The design pack contains all required editable diagrams.
@@ -430,12 +430,12 @@ section in `PHASE1_FINAL_AUDIT_REPORT.md`.
 - Earlier local SQLite smoke checks recorded `/health` returning `{"status":"ok"}` and `/ready` returning `{"status":"ready","database":"ok"}`. These remain separate from the later PostgreSQL-in-Docker verification.
 - Current unit tests: 10 passed with 100% measured coverage of 29 Phase 1 statements on Python 3.12. Seven PostgreSQL integration tests were collected but skipped because no test database was available.
 - Current Ruff lint and format checks passed.
-- CI run #28 on this branch passed the quality, unit, and PostgreSQL jobs. Docker Compose config validation failed because CI did not set required environment variables; a CI-only environment fix is in the workflow and needs a new run.
+- CI run #28 first exposed missing Compose variables; after adding CI-only values, run #29 passed all four jobs: quality, unit tests, PostgreSQL integration, and Docker image build.
 - Alembic migration configuration was previously checked in offline SQL mode; migration cycle testing used SQLite, not PostgreSQL.
 - 2026-11-24: Replaced the invalid PDF with the file supplied by the user and verified it as a 17-page PDF. Copied the six NFR targets, measurement methods, and statuses without changing substantive wording into `docs/non-functional-requirements.md`; payment-related measurements remain unrun.
 - 2026-11-24: Scanned working-tree text files for likely credential and personal-data patterns. The prompt log contains author identifiers, and Docker Compose uses documented local-only development credentials; the full Git history has not been audited for secrets or personal data.
 - 2026-11-24: Read-only GitHub review confirmed merged PR #5 (requirements revision) and PR #6 (Mermaid semicolon fix). Neither establishes the model names for the prompt-log entries; PR #6 is not counted as a wrong-first-answer example without evidence that the syntax error came from AI.
-- The CI workflow parsed and passed local static checks. GitHub Actions hosted runs and repository settings have not yet been verified.
+- The CI workflow passed all four hosted jobs on feature-branch run [#29](https://github.com/Yosef-Ibrahim/Pay-link/actions/runs/45501914736). Repository visibility and branch-protection settings remain unverified.
 
 ## Project brief
 
