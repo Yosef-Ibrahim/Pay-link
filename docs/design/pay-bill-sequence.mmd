@@ -38,6 +38,6 @@ sequenceDiagram
         Payment-->>API: Failed
     else Biller times out
         Adapter-->>Payment: Timeout
-        Payment-->>API: Unknown; keep funds held
+        Payment-->>API: Unknown - keep funds held
     end
     API-->>Customer: Payment reference and state
