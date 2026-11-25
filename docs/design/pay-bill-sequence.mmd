@@ -11,7 +11,7 @@ sequenceDiagram
     participant Scheduler as Retry scheduler
     participant Callback as Callback endpoint
 
-    Note over Payment,Wallet: Agent funding source remains unresolved (Q-05); the documented commission is 40% of the service fee on completion.
+    Note over Payment,Wallet: For agent-assisted payments (Q-05), funds are debited from the agent float wallet and a 40% service-fee commission is credited upon completion.
     Customer->>API: Inquire (service, customer inputs)
     API->>Adapter: Map inquiry to biller protocol
     Adapter->>Biller: Inquiry request
