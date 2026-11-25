@@ -37,14 +37,14 @@ sequenceDiagram
         Biller-->>Adapter: Failure reason
         Adapter-->>Payment: Normalized failure
         Payment->>Wallet: Release hold
-        Payment->>Payment: Transition Failed -> Refunded
+        Payment->>Payment: Transition Failed to Refunded
         Payment->>Notify: Queue failure messages
         Payment-->>API: Refunded
     else Biller times out
         Adapter-->>Payment: Timeout
-        Payment->>Payment: Transition SentToBiller -> Unknown
+        Payment->>Payment: Transition SentToBiller to Unknown
         Payment->>Scheduler: Schedule status queries after 1, 5, and 15 minutes
-        Payment-->>API: Unknown; keep funds held
+        Payment-->>API: Unknown - keep funds held
         loop Retry until resolved or three scheduled status queries are exhausted
             Scheduler->>Payment: Retry due
             Payment->>Adapter: Query payment status
@@ -53,14 +53,14 @@ sequenceDiagram
             Adapter-->>Payment: Normalized status
             alt Biller confirms payment
                 Payment->>Wallet: Capture hold and ledger charge
-                Payment->>Payment: Transition Unknown -> Completed
+                Payment->>Payment: Transition Unknown to Completed
                 Payment->>Notify: Queue completion messages
             else Biller confirms payment failed
                 Payment->>Wallet: Release hold
-                Payment->>Payment: Transition Unknown -> Failed -> Refunded
+                Payment->>Payment: Transition Unknown to Failed then Refunded
                 Payment->>Notify: Queue failure messages
             else Still unknown
-                Payment->>Payment: Remain Unknown; retain hold
+                Payment->>Payment: Remain Unknown - retain hold
             end
         end
     end
@@ -69,11 +69,11 @@ sequenceDiagram
         Callback->>Payment: Apply callback once (idempotent)
         alt Callback confirms payment
             Payment->>Wallet: Capture hold and ledger charge
-            Payment->>Payment: Transition Unknown -> Completed
+            Payment->>Payment: Transition Unknown to Completed
             Payment->>Notify: Queue completion messages
         else Callback confirms payment failed
             Payment->>Wallet: Release hold
-            Payment->>Payment: Transition Unknown -> Failed -> Refunded
+            Payment->>Payment: Transition Unknown to Failed then Refunded
             Payment->>Notify: Queue failure messages
         else Duplicate or stale callback
             Payment->>Payment: Ignore without additional ledger effects
