@@ -1,25 +1,29 @@
 sequenceDiagram
-    actor Customer
-    participant API as PayLink API
     participant Payment as Payment processor
-    participant Wallet
     participant Adapter as Biller adapter
     participant Biller
-    participant Audit as Audit log
+    participant Wallet
     participant Notify as Notifications
+    actor Customer as Customer or Agent
 
-    Note over Payment,Wallet: A failed payment releases its hold automatically. A customer refund request for a Completed payment is a separate FR-27 flow requiring Support review.
-    Customer->>API: Confirm bill payment
-    API->>Payment: Start payment
-    Payment->>Wallet: Hold amount plus fee
-    Payment->>Adapter: Send bill payment
+    Note over Payment,Wallet: Scope: a payment that failed because the biller refused. A payment in Unknown is never refunded automatically.
+    Note over Payment,Wallet: Funds were held in the original funding wallet (customer wallet, or agent float wallet for agent payments). The refund goes back to that same wallet.
+    Payment->>Adapter: Send bill payment with unique reference
     Adapter->>Biller: Protocol-specific payment
-    Biller-->>Adapter: Refusal
+    Biller-->>Adapter: Refusal with reason
     Adapter-->>Payment: Normalized failure
-    Payment->>Payment: Transition SentToBiller -> Failed -> Refunded
-    Payment->>Wallet: Release held funds
-    Wallet-->>Payment: Hold released
-    Payment->>Audit: Record failure and hold release
-    Payment->>Notify: Queue failure notification
-    Payment-->>API: Refunded (failed payment; hold released)
-    API-->>Customer: Payment reference and Refunded state
+    Note over Payment,Wallet: One atomic transaction, guarded by payment state: Failed, release hold, ledger entry, Refunded, audit record, durable notification enqueue.
+    alt Payment is SentToBiller and biller refuses, or Failed with hold still held
+        Payment->>Payment: Transition SentToBiller -> Failed (skipped if already Failed)
+        Payment->>Wallet: Release hold (amount plus fee) to original funding wallet
+        Wallet-->>Payment: Hold released, balance restored, ledger entry recorded
+        Payment->>Payment: Transition Failed -> Refunded
+        Payment->>Notify: Enqueue failure and refund notification (pending)
+    else Already Refunded or hold already released
+        Payment->>Payment: Ignore duplicate, no transition, no second release or ledger entry
+    end
+    opt Durable notification pending
+        Notify-->>Customer: SMS and push: payment failed, funds returned
+        Note over Notify,Customer: Worker retries failed delivery up to 3 times, then marks it undelivered.
+    end
+    Note over Payment: No commission is credited for a failed payment.
