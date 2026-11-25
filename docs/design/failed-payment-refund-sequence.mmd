@@ -1,87 +1,38 @@
 sequenceDiagram
     actor Customer
+    actor Support as Support employee
     participant API as PayLink API
-    participant Fraud as Fraud checks
-    participant Wallet
-    participant Fees as Fee service
     participant Payment as Payment processor
-    participant Adapter as Biller adapter
-    participant Biller
+    participant Wallet
     participant Notify as Notifications
-    participant Scheduler as Retry scheduler
-    participant Callback as Callback endpoint
 
-    Note over Payment,Wallet: For agent-assisted payments (Q-05), funds are debited from the agent float wallet and a 40% service-fee commission is credited upon completion.
-    Customer->>API: Inquire (service, customer inputs)
-    API->>Adapter: Map inquiry to biller protocol
-    Adapter->>Biller: Inquiry request
-    Biller-->>Adapter: Amount due
-    Adapter-->>API: Normalized inquiry
-    API->>Fees: Calculate fee and total
-    Fees-->>API: Fee and total
-    API-->>Customer: Inquiry result
-    Customer->>API: Pay (idempotency key, inquiry)
-    API->>Payment: Create or return existing payment
-    Payment->>Fraud: Validate account, amount, limits, velocity
-    Fraud-->>Payment: Pass or reject
-    alt Fraud check fails or insufficient funds
-        Payment->>Payment: Transition Initiated to Rejected
-        Payment-->>API: Rejected
-    else Fraud check passes and funds available
-        Payment->>Wallet: Place hold for amount plus fee
-        Payment->>Adapter: Send bill payment with reference
-        Adapter->>Biller: Protocol-specific payment
-        alt Biller confirms
-            Biller-->>Adapter: Success
-            Adapter-->>Payment: Normalized success
-            Payment->>Wallet: Capture hold and ledger charge
-            Payment->>Notify: Queue completion messages
-            Payment-->>API: Completed
-        else Biller refuses
-            Biller-->>Adapter: Failure reason
-            Adapter-->>Payment: Normalized failure
-            Payment->>Wallet: Release hold
-            Payment->>Payment: Transition Failed to Refunded
-            Payment->>Notify: Queue failure messages
-            Payment-->>API: Refunded
-        else Biller times out
-            Adapter-->>Payment: Timeout
-            Payment->>Payment: Transition SentToBiller to Unknown
-            Payment->>Scheduler: Schedule status queries after 1, 5, and 15 minutes
-            Payment-->>API: Unknown - keep funds held
-            loop Retry until resolved or three scheduled status queries are exhausted
-                Scheduler->>Payment: Retry due
-                Payment->>Adapter: Query payment status
-                Adapter->>Biller: Status query
-                Biller-->>Adapter: Current status
-                Adapter-->>Payment: Normalized status
-                alt Biller confirms payment
-                    Payment->>Wallet: Capture hold and ledger charge
-                    Payment->>Payment: Transition Unknown to Completed
-                    Payment->>Notify: Queue completion messages
-                else Biller confirms payment failed
-                    Payment->>Wallet: Release hold
-                    Payment->>Payment: Transition Unknown to Failed then Refunded
-                    Payment->>Notify: Queue failure messages
-                else Still unknown
-                    Payment->>Payment: Remain Unknown - retain hold
-                end
-            end
+    Note over Payment,Wallet: Covers both automatic hold release upon biller failure and manual support-approved refunds for disputed completed payments.
+
+    alt Scenario A - Automated refund on biller failure
+        Payment->>Wallet: Release hold for failed payment
+        Wallet-->>Payment: Hold released and available balance restored
+        Payment->>Payment: Transition Failed to Refunded
+        Payment->>Notify: Queue failure and refund notification
+        Notify-->>Customer: Send failure and refund alert
+    else Scenario B - Customer requests refund for a completed payment
+        Customer->>API: Submit refund request (payment_id, reason)
+        API->>Payment: Create refund request record (PendingReview)
+        Payment-->>API: Request recorded
+        API-->>Customer: Refund request pending support review
+
+        Support->>API: Review refund request and evidence
+        alt Support approves refund
+            API->>Payment: Approve refund (support_id, notes)
+            Payment->>Wallet: Credit wallet with payment amount and fee
+            Wallet-->>Payment: Ledger refund entry recorded
+            Payment->>Payment: Transition Completed to Refunded
+            Payment->>Notify: Queue refund approval notification
+            Notify-->>Customer: Send refund confirmation
+            API-->>Support: Refund completed
+        else Support rejects refund
+            API->>Payment: Reject refund (support_id, reason)
+            Payment->>Notify: Queue refund rejection notification
+            Notify-->>Customer: Send rejection reason
+            API-->>Support: Refund rejected
         end
     end
-    opt Provider sends an asynchronous outcome
-        Biller-->>Callback: Payment outcome callback
-        Callback->>Payment: Apply callback once (idempotent)
-        alt Callback confirms payment
-            Payment->>Wallet: Capture hold and ledger charge
-            Payment->>Payment: Transition Unknown to Completed
-            Payment->>Notify: Queue completion messages
-        else Callback confirms payment failed
-            Payment->>Wallet: Release hold
-            Payment->>Payment: Transition Unknown to Failed then Refunded
-            Payment->>Notify: Queue failure messages
-        else Duplicate or stale callback
-            Payment->>Payment: Ignore without additional ledger effects
-        end
-    end
-    API-->>Customer: Payment reference and state
