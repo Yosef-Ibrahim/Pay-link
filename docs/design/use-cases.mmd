@@ -18,6 +18,7 @@ flowchart LR
         Search([Search payment history])
         Block([Block / unblock account])
         Manage([Manage billers, fees, limits])
+        Totals([View daily operational totals])
         Reconcile([Review reconciliation report])
     end
 
@@ -29,12 +30,21 @@ flowchart LR
     Customer --> Pay
     Customer --> Refund
     Customer --> Notify
+
+    Agent --> Wallet
     Agent --> TopUp
+    Agent --> Inquiry
     Agent --> Pay
+    Agent --> Notify
+
     Support --> Search
     Support --> ReviewRefund
     Support --> Block
     Support --> Reconcile
+
     Admin --> Manage
+    Admin --> Totals
+
     Inquiry --> Biller
     Pay --> Biller
+    Biller --> Reconcile
