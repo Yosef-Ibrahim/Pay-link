@@ -1,38 +1,29 @@
 sequenceDiagram
-    actor Customer
-    actor Support as Support employee
-    participant API as PayLink API
     participant Payment as Payment processor
+    participant Adapter as Biller adapter
+    participant Biller
     participant Wallet
     participant Notify as Notifications
+    actor Customer as Customer or Agent
 
-    Note over Payment,Wallet: Covers both automatic hold release upon biller failure and manual support-approved refunds for disputed completed payments.
-
-    alt Scenario A - Automated refund on biller failure
-        Payment->>Wallet: Release hold for failed payment
-        Wallet-->>Payment: Hold released and available balance restored
-        Payment->>Payment: Transition Failed to Refunded
-        Payment->>Notify: Queue failure and refund notification
-        Notify-->>Customer: Send failure and refund alert
-    else Scenario B - Customer requests refund for a completed payment
-        Customer->>API: Submit refund request (payment_id, reason)
-        API->>Payment: Create refund request record (PendingReview)
-        Payment-->>API: Request recorded
-        API-->>Customer: Refund request pending support review
-
-        Support->>API: Review refund request and evidence
-        alt Support approves refund
-            API->>Payment: Approve refund (support_id, notes)
-            Payment->>Wallet: Credit wallet with payment amount and fee
-            Wallet-->>Payment: Ledger refund entry recorded
-            Payment->>Payment: Transition Completed to Refunded
-            Payment->>Notify: Queue refund approval notification
-            Notify-->>Customer: Send refund confirmation
-            API-->>Support: Refund completed
-        else Support rejects refund
-            API->>Payment: Reject refund (support_id, reason)
-            Payment->>Notify: Queue refund rejection notification
-            Notify-->>Customer: Send rejection reason
-            API-->>Support: Refund rejected
-        end
+    Note over Payment,Wallet: Scope: a payment that failed because the biller refused. A payment in Unknown is never refunded automatically.
+    Note over Payment,Wallet: Funds were held in the original funding wallet (customer wallet, or agent float wallet for agent payments). The refund goes back to that same wallet.
+    Payment->>Adapter: Send bill payment with unique reference
+    Adapter->>Biller: Protocol-specific payment
+    Biller-->>Adapter: Refusal with reason
+    Adapter-->>Payment: Normalized failure
+    Note over Payment,Wallet: One atomic transaction, guarded by payment state: Failed, release hold, ledger entry, Refunded, audit record, durable notification enqueue.
+    alt Payment is SentToBiller and biller refuses, or Failed with hold still held
+        Payment->>Payment: Transition SentToBiller -> Failed (skipped if already Failed)
+        Payment->>Wallet: Release hold (amount plus fee) to original funding wallet
+        Wallet-->>Payment: Hold released, balance restored, ledger entry recorded
+        Payment->>Payment: Transition Failed -> Refunded
+        Payment->>Notify: Enqueue failure and refund notification (pending)
+    else Already Refunded or hold already released
+        Payment->>Payment: Ignore duplicate, no transition, no second release or ledger entry
     end
+    opt Durable notification pending
+        Notify-->>Customer: SMS and push: payment failed, funds returned
+        Note over Notify,Customer: Worker retries failed delivery up to 3 times, then marks it undelivered.
+    end
+    Note over Payment: No commission is credited for a failed payment.
