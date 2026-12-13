@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paylink"
-version = "0.1.0"
-description = "Phase 1 FastAPI foundation for the PayLink project"
+version = "0.2.0"
+description = "FastAPI bill-payment foundation for the PayLink project"
 requires-python = ">=3.12"
 
 [tool.setuptools.packages.find]

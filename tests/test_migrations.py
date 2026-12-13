@@ -5,32 +5,62 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import URL
 
+EXPECTED_SCHEMA_TABLES = {
+    "agents",
+    "audit_records",
+    "biller_services",
+    "billers",
+    "customers",
+    "fee_rules",
+    "idempotency_records",
+    "ledger_entries",
+    "notifications",
+    "payment_attempts",
+    "payments",
+    "reconciliation_items",
+    "refund_requests",
+    "required_inputs",
+    "settlement_runs",
+    "wallets",
+}
 
-def test_baseline_migration_upgrades_and_downgrades_temporary_database(
+
+def test_phase2_migration_upgrades_and_downgrades_temporary_database(
     tmp_path: Path, monkeypatch
 ) -> None:
     database_path = tmp_path / "migration-test.sqlite"
     repository_root = Path(__file__).resolve().parents[1]
     config = Config(str(repository_root / "alembic.ini"))
     config.set_main_option("script_location", str(repository_root / "migrations"))
+    database_url = URL.create("sqlite", database=str(database_path))
     config.set_main_option(
         "sqlalchemy.url",
-        str(URL.create("sqlite", database=str(database_path))).replace("%", "%%"),
+        str(database_url).replace("%", "%%"),
     )
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", str(database_url))
 
     command.upgrade(config, "head")
     engine = create_engine(URL.create("sqlite", database=str(database_path)))
     try:
         inspector = inspect(engine)
-        assert "alembic_version" in inspector.get_table_names()
+        assert set(inspector.get_table_names()) == EXPECTED_SCHEMA_TABLES | {"alembic_version"}
+        assert {
+            (foreign_key["constrained_columns"][0], foreign_key["referred_table"])
+            for foreign_key in inspector.get_foreign_keys("biller_services")
+        } == {("biller_id", "billers")}
+        amount_type = {
+            column["name"]: column["type"] for column in inspector.get_columns("payments")
+        }["amount"]
+        assert amount_type.precision == 12
+        assert amount_type.scale == 2
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0001_phase1"
+                == "0002_phase2_schema"
             )
 
         command.downgrade(config, "base")
+        assert set(inspect(engine).get_table_names()) == {"alembic_version"}
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql(
@@ -40,10 +70,13 @@ def test_baseline_migration_upgrades_and_downgrades_temporary_database(
             )
 
         command.upgrade(config, "head")
+        assert set(inspect(engine).get_table_names()) == EXPECTED_SCHEMA_TABLES | {
+            "alembic_version"
+        }
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0001_phase1"
+                == "0002_phase2_schema"
             )
     finally:
         engine.dispose()

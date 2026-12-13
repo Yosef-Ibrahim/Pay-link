@@ -12,6 +12,25 @@ from paylink import database, main
 
 client = TestClient(main.app)
 
+EXPECTED_SCHEMA_TABLES = {
+    "agents",
+    "audit_records",
+    "biller_services",
+    "billers",
+    "customers",
+    "fee_rules",
+    "idempotency_records",
+    "ledger_entries",
+    "notifications",
+    "payment_attempts",
+    "payments",
+    "reconciliation_items",
+    "refund_requests",
+    "required_inputs",
+    "settlement_runs",
+    "wallets",
+}
+
 
 def _alembic_config() -> Config:
     repository_root = Path(__file__).resolve().parents[2]
@@ -40,7 +59,7 @@ def test_alembic_upgrade_history_and_current_on_postgres(postgres_engine) -> Non
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0001_phase1"
+            == "0002_phase2_schema"
         )
 
 
@@ -48,7 +67,9 @@ def test_alembic_downgrade_and_reupgrade_on_disposable_postgres(postgres_engine)
     config = _alembic_config()
     command.upgrade(config, "head")
 
-    assert set(inspect(postgres_engine).get_table_names()) == {"alembic_version"}
+    assert set(inspect(postgres_engine).get_table_names()) == EXPECTED_SCHEMA_TABLES | {
+        "alembic_version"
+    }
 
     command.downgrade(config, "base")
     with postgres_engine.connect() as connection:
@@ -61,7 +82,7 @@ def test_alembic_downgrade_and_reupgrade_on_disposable_postgres(postgres_engine)
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0001_phase1"
+            == "0002_phase2_schema"
         )
 
 
