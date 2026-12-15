@@ -1,0 +1,5 @@
+fraud:
+  velocity:
+    max_payments: 5
+    window_seconds: 60
+    block_minutes: 10

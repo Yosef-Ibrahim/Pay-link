@@ -1,0 +1,7 @@
+notifications:
+  channels: ["sms", "push"]
+  max_retries: 3
+  templates:
+    completed: "Payment {reference} for {amount} EGP is complete. Fee {fee} EGP."
+    failed: "Payment {reference} failed. Reason: {reason}."
+    unknown: "Payment {reference} is being processed. We will update you."

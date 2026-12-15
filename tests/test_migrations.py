@@ -53,10 +53,14 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         }["amount"]
         assert amount_type.precision == 12
         assert amount_type.scale == 2
+        payment_columns = {column["name"] for column in inspector.get_columns("payments")}
+        assert {"biller_key", "biller_reference"} <= payment_columns
+        assert "blocked_until" in {column["name"] for column in inspector.get_columns("customers")}
+        assert "body" in {column["name"] for column in inspector.get_columns("notifications")}
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0002_phase2_schema"
+                == "0003_payment_flow"
             )
 
         command.downgrade(config, "base")
@@ -76,7 +80,7 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0002_phase2_schema"
+                == "0003_payment_flow"
             )
     finally:
         engine.dispose()

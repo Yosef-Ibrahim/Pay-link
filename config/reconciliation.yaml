@@ -1,0 +1,3 @@
+reconciliation:
+  paid_statuses: ["paid", "completed"]
+  failed_statuses: ["failed", "refused"]
