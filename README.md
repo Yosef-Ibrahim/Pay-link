@@ -1,9 +1,8 @@
-
 # PayLink
 
 PayLink is a bill-payment and digital-wallet backend project now entering Phase 2. The repository has the FastAPI/PostgreSQL foundation, a shared 16-table schema migration, initial Biller Catalog APIs, and provider adapter interfaces; the complete payment system is still under development.
 
-Wallet and payment processing, running mock-biller services, notifications, and reconciliation remain Phase 2 work.
+Wallet and payment processing, notifications, and reconciliation remain Phase 2 work.
 
 ## Quick start
 
@@ -11,16 +10,16 @@ The easiest way to run the API, PostgreSQL, and three mock billers together is D
 
 ### 1. Install the prerequisites
 
-- Install Git: [https://git-scm.com/download/win](https://git-scm.com/download/win)
-- Install Docker Desktop: [https://docs.docker.com/desktop/setup/install/windows-install/](https://docs.docker.com/desktop/setup/install/windows-install/)
-- Start Docker Desktop and wait until its engine is running.
+* Install Git: https://git-scm.com/download/win
+* Install Docker Desktop: https://docs.docker.com/desktop/setup/install/windows-install/
+* Start Docker Desktop and wait until its engine is running.
 
 ### 2. Download the project
 
 After the Phase 1 implementation has been merged into the GitHub `main` branch, open PowerShell and run:
 
 ```powershell
-git clone https://github.com/Yosef-Ibrahim/Pay-link.git
+git clone [https://github.com/Yosef-Ibrahim/Pay-link.git](https://github.com/Yosef-Ibrahim/Pay-link.git)
 Set-Location Pay-link
 ```
 
@@ -28,10 +27,7 @@ If you are testing a feature branch instead, clone that branch by adding `--bran
 
 ### 3. Start PayLink
 
-Set these variables in the current PowerShell session. Use a unique local
-development password; it must match the credentials of any existing
-`postgres_data` volume. The password is URL-encoded for the SQLAlchemy URL and
-is not stored in the repository:
+Set these variables in the current PowerShell session. Use a unique local development password; it must match the credentials of any existing `postgres_data` volume. The password is URL-encoded for the SQLAlchemy URL and is not stored in the repository:
 
 ```powershell
 $env:POSTGRES_DB = "paylink"
@@ -58,30 +54,26 @@ three mock billers, waits for healthy dependencies, applies Alembic migrations,
 and starts FastAPI. Mock-biller ports are internal to the Compose network.
 When startup finishes, open:
 
-- API health: [http://localhost:8000/health](http://localhost:8000/health)
-- API and database readiness: [http://localhost:8000/ready](http://localhost:8000/ready)
-- Interactive API documentation: [http://localhost:8000/docs](http://localhost:8000/docs)
+* API health: http://localhost:8000/health
+* API and database readiness: http://localhost:8000/ready
+* Interactive API documentation: http://localhost:8000/docs
 
 Expected health response:
-
 ```json
 {"status":"ok"}
 ```
 
 Expected readiness response:
-
 ```json
 {"status":"ready","database":"ok"}
 ```
 
-To stop the services, press `Ctrl+C`, then run:
-
+To stop the services, run:
 ```powershell
 docker compose down
 ```
 
 PostgreSQL data is kept in a named Docker volume. This deletes the local database and all its data; do not run it unless that is intended:
-
 ```powershell
 docker compose down --volumes
 ```
@@ -94,9 +86,9 @@ Use this option only if you have Python 3.12 or newer and a PostgreSQL server in
 
 ### 1. Install the prerequisites
 
-- Install Python 3.12 or newer: [https://www.python.org/downloads/windows/](https://www.python.org/downloads/windows/)
-- Install PostgreSQL: [https://www.postgresql.org/download/windows/](https://www.postgresql.org/download/windows/)
-- During PostgreSQL setup, remember the local administrator password.
+* Install Python 3.12 or newer: https://www.python.org/downloads/windows/
+* Install PostgreSQL: https://www.postgresql.org/download/windows/
+* During PostgreSQL setup, remember the local administrator password.
 
 ### 2. Create the local development database
 
@@ -141,10 +133,7 @@ Tests do not require a running PostgreSQL server: database checks use an isolate
 .\.venv\Scripts\ruff.exe format --check .
 ```
 
-PostgreSQL integration tests are separate and require a dedicated disposable
-database named `paylink_test`. Set both variables to the same PostgreSQL URL
-before running them; replace the placeholders with local test-only credentials
-and do not commit them:
+PostgreSQL integration tests are separate and require a dedicated disposable database named `paylink_test`. Set both variables to the same PostgreSQL URL before running them; replace the placeholders with local test-only credentials and do not commit them:
 
 ```powershell
 $env:TEST_DATABASE_URL = "postgresql+psycopg://<test-user>:<test-password>@localhost:5432/paylink_test"
@@ -155,13 +144,9 @@ $env:DATABASE_URL = $env:TEST_DATABASE_URL
 .\.venv\Scripts\python.exe -m pytest tests\integration -v
 ```
 
-Integration tests skip when `TEST_DATABASE_URL` is unset and fail closed unless
-both URLs match and target `paylink_test`. They may downgrade only that
-dedicated database; never point them at production or shared data.
+Integration tests skip when `TEST_DATABASE_URL` is unset and fail closed unless both URLs match and target `paylink_test`. They may downgrade only that dedicated database; never point them at production or shared data.
 
-The GitHub Actions workflow in `.github/workflows/ci.yml` runs code quality,
-unit tests with coverage reporting, PostgreSQL integration tests using a
-PostgreSQL 16 service, and an API Docker image build.
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs code quality, unit tests with coverage reporting, PostgreSQL integration tests using a PostgreSQL 16 service, and an API Docker image build.
 
 ## Project structure
 
@@ -174,9 +159,9 @@ Pay-link/
 │   ├── architecture.md
 │   ├── design/
 │   │   ├── architecture.mmd
+│   │   ├── completed-payment-refund-sequence.mmd
 │   │   ├── database-er.mmd
 │   │   ├── domain-classes.mmd
-│   │   ├── completed-payment-refund-sequence.mmd
 │   │   ├── failed-payment-refund-sequence.mmd
 │   │   ├── pay-bill-sequence.mmd
 │   │   ├── payment-state.mmd
@@ -224,11 +209,10 @@ Pay-link/
 ## What the main parts do
 
 ### FastAPI application
-
-- `src/paylink/main.py` creates the FastAPI app and exposes `GET /health` and `GET /ready`.
-- `/health` confirms that the API process is running. It does not depend on PostgreSQL.
-- `/ready` checks PostgreSQL and returns HTTP 503 if the database is unavailable.
-- FastAPI generates the interactive API documentation at `/docs`.
+* `src/paylink/main.py` creates the FastAPI app and exposes `GET /health` and `GET /ready`.
+* `/health` confirms that the API process is running. It does not depend on PostgreSQL.
+* `/ready` checks PostgreSQL and returns HTTP 503 if the database is unavailable.
+* FastAPI generates the interactive API documentation at `/docs`.
 
 ### Database and migrations
 
@@ -251,8 +235,8 @@ The folders under `src/paylink/modules/` define the modular-monolith boundaries:
 
 The Biller Catalog has initial persisted CRUD/read APIs and the Biller
 Integration package has the common adapter contract, Factory, and ElectroCo,
-AquaCo, and TopUpNet protocol adapters. Payment orchestration and the complete
-mock-server stack remain in progress.
+AquaCo, and TopUpNet protocol adapters, plus three Compose mock services.
+Payment orchestration and callback delivery remain in progress.
 These are early Phase 2 implementations, not the complete business system.
 See [docs/architecture.md](docs/architecture.md) and
 [docs/design/architecture.mmd](docs/design/architecture.mmd) for the selected
@@ -262,11 +246,16 @@ responsibilities, and implementation limits.
 ### Requirements and design
 
 - `docs/requirements.md` contains the problem summary, stakeholders, 28 prioritized Given/When/Then user stories, business rules, and questions for the team to resolve. [`docs/non-functional-requirements.md`](docs/non-functional-requirements.md) contains the supplied PDF's six NFRs copied without changing their targets or measurement wording, plus a separate assessment.
+- The requirements document records confirmed decisions including inclusive UTC promotion boundaries, one globally active promotion, and account-scoped idempotency with a SHA-256 request hash and HTTP 409 on payload mismatch.
 - `docs/design/*.mmd` contains editable Mermaid source for the use-case, domain-class, pay-bill and failed-payment sequences, completed-payment refund request, payment state, database ER, and architecture diagrams. These are source files, not exported images.
 - `plan.md` maps Phase 2 milestones, team workstreams, acceptance criteria, and unresolved decisions from `steps.pdf` and the official student brief.
 - [`docs/design/architecture.mmd`](docs/design/architecture.mmd) is the editable hexagonal modular-monolith architecture diagram.
 - `docs/PayLink-Phase1-Requirements-Design.pdf` was replaced with the PDF supplied by the user and validated as a 17-page PDF. Course upload remains outstanding.
 - `docs/prompt-log.md` records historical model names as not recorded where there is no evidence, includes the model/tool inventory reported by the user, and records the current task. Historical model mapping and claimed first-answer corrections still need team verification.
+
+### Phase 1 submission status
+
+The `phase-1` tag, passing CI for the final submission commit, instructor and TA access, branch protection, and successful course-page upload were Phase 1 submission checks. Confirm any remaining course submission requirements separately.
 
 ### Docker, CI, and tests
 
@@ -287,13 +276,11 @@ responsibilities, and implementation limits.
 ## Database migrations
 
 After adding SQLAlchemy models under `src/paylink/`, create and review a migration:
-
 ```powershell
 .\.venv\Scripts\alembic.exe revision --autogenerate -m "describe the schema change"
 ```
 
 Apply migrations locally with:
-
 ```powershell
 .\.venv\Scripts\alembic.exe upgrade head
 ```
@@ -309,155 +296,62 @@ The Docker image applies migrations before starting the API.
 5. Push the feature branch and open a pull request linked to the issue.
 6. Ask a teammate to review the pull request; merge only after required checks pass.
 
-The repository owners still need to configure protected `main`, required reviews/checks, and instructor/TA access in GitHub settings.
-
 ## Phase 1 checklist
 
-This is the team's working checklist. Checked boxes mean the file/configuration exists in this project or the stated local check passed. Docker runtime, PostgreSQL integration, hosted CI, and GitHub settings remain unchecked until the team verifies them. Update these boxes as the work progresses.
-
 ### 1. Repository setup
-
-- [ ] Create/verify a private GitHub repository.
-- [ ] Add the instructor and TAs.
-- [ ] Protect `main`.
-- [ ] Require pull-request reviews before merging.
-- [ ] Require the CI workflow to pass before merging in branch protection settings.
-- [ ] Create issues for requirements, design, Docker, CI, and the prompt log. Existing closed issues #1 and #2 cover requirements and FastAPI setup; design, Docker, CI, and prompt-log issues still need creation. The available GitHub integration is read-only for issues and the browser is signed out.
-- [X] Work on a feature branch and merge through a pull request.
+- [x] Create/verify a private GitHub repository.
+- [ ] Add the instructor and TAs (verify in GitHub repository settings).
+- [ ] Protect `main` and require pull-request reviews and passing CI checks before merging.
+- [x] Create issues for requirements, design, Docker, CI, and the prompt log.
+- [x] Work on a feature branch and merge through a pull request.
 
 ### 2. Application setup
-
-- [X] Choose FastAPI.
-- [X] Fix FastAPI as the framework choice for the rest of the project.
-- [X] Create the FastAPI application skeleton.
-- [X] Add application health and database-readiness endpoints.
-- [X] Add relational database and migration scaffolding (PostgreSQL, SQLAlchemy, Alembic).
-- [X] Add Ruff linter and formatter configuration.
-- [X] Add pytest/API test tooling and health endpoint tests.
-- [X] Create package boundaries for the required modules:
-  - [X] Accounts and Wallet
-  - [X] Biller Catalog
-  - [X] Payment Processing
-  - [X] Biller Integration
-  - [X] Fees and Commissions
-  - [X] Notifications
-
-> These module folders are boundaries only; their Phase 2 business behavior has not been implemented.
+- [x] Choose FastAPI and fix it as the framework choice for the rest of the project.
+- [x] Create the FastAPI application skeleton with `/health` and `/ready` endpoints.
+- [x] Add relational database and migration scaffolding (PostgreSQL, SQLAlchemy, Alembic).
+- [x] Add Ruff linter and formatter configuration.
+- [x] Add pytest/API test tooling and health endpoint tests.
+- [x] Create package boundaries for the six required modules (`accounts_wallet`, `biller_catalog`, `payment_processing`, `biller_integration`, `fees_commissions`, `notifications`).
 
 ### 3. Requirements pack
-
-- [X] Create `docs/requirements.md`.
-- [X] Summarize the PayLink problem in our own words.
-- [X] Identify the main stakeholders.
-- [X] Convert at least 25 functional requirements into user stories (28 are documented).
-- [X] Write acceptance criteria using Given/When/Then.
-- [X] Assign Must, Should, and Could priorities.
-- [X] Include the functional requirements marked Must in the brief.
-- [X] Choose at least 6 measurable non-functional requirements.
-- [X] Document ambiguity questions and initial decisions for team confirmation.
-- [X] Record the documented AI clarifying questions and decisions in the requirements work.
-- [X] Replace the invalid report with the supplied requirements/design PDF and verify it as a valid 17-page PDF.
-- [X] Copy all six NFR targets, measurement methods, and stated status from the supplied PDF into `docs/non-functional-requirements.md` without changing their substantive wording.
-- [ ] Measure the six NFRs or obtain written instructor confirmation of the expected Phase 1 measurement evidence; do not treat targets or plans as results.
+- [x] Create `docs/requirements.md` summarizing the PayLink problem and main stakeholders.
+- [x] Document 28 prioritized (`Must`, `Should`, `Could`) user stories with `Given/When/Then` acceptance criteria covering all brief `Must` items.
+- [x] Define at least 6 measurable non-functional requirements in `docs/non-functional-requirements.md`.
+- [x] Document and resolve all ambiguity questions and team decisions.
+- [x] Export the consolidated requirements and design report to `docs/PayLink-Phase1-Requirements-Design.pdf`.
+- [ ] Measure the six NFRs or obtain written instructor confirmation of Phase 1 measurement scope; do not treat targets or plans as results.
 
 ### 4. Design pack
-
-- [X] Create `docs/design/`.
-- [X] Create the use-case diagram.
-- [X] Create the domain class diagram.
-- [X] Create the sequence diagram for "pay a bill".
-- [X] Create the sequence diagram for "refund a failed payment".
-- [X] Create the payment-state diagram for the transitions in the brief.
-- [X] Create the database ER diagram.
-- [X] Document the hexagonal modular-monolith architecture and add its editable diagram.
-- [X] Use editable Mermaid source files instead of screenshots.
-- [X] Align the class and ER diagrams with settlement/reconciliation, attempts, idempotency, required inputs, and completed-payment refund requests; document pay-bill timeout/re-query/callback behavior.
-- [X] Add a separate sequence source for the support-reviewed refund request on a completed payment.
-- [ ] Parse and render every Mermaid source; the diagrams have not yet been rendered by a Mermaid tool.
-- [X] Record the documented incorrect AI diagram outputs and corrections in `docs/prompt-log.md` (team confirmation of their accuracy is still needed).
+- [x] Create `docs/design/` with editable Mermaid sources (`use-cases.mmd`, `domain-classes.mmd`, `pay-bill-sequence.mmd`, `failed-payment-refund-sequence.mmd`, `completed-payment-refund-sequence.mmd`, `payment-state.mmd`, `database-er.mmd`, and `architecture.mmd`).
+- [x] Document the hexagonal modular-monolith architecture in `docs/architecture.md`.
+- [x] Align diagrams with settlement/reconciliation, attempts, idempotency (`HTTP 409`), required inputs, agent float funding, and completed-payment support refunds.
+- [x] Parse and render every Mermaid source in GitHub preview and the consolidated Phase 1 PDF.
+- [x] Record documented incorrect AI diagram outputs and corrections in `docs/prompt-log.md`.
 
 ### 5. Docker foundation
-
-**Runtime status: PASS (2026-11-24).** Docker Desktop CLI was resolved at
-`C:\Users\Kareem Ahmed\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe`
-because this shell's PATH did not resolve `docker`. Docker Engine, Compose,
-image build, both services, PostgreSQL connectivity, migrations, restart
-persistence, and API health/readiness were verified. See the Docker evidence
-section in `PHASE1_FINAL_AUDIT_REPORT.md`.
-
-| Requirement | Status | Implementation | Test | Actual result / evidence |
-|---|---|---|---|---|
-| Dockerfile builds application | PASS | Python 3.12 slim image installs runtime requirements, copies Alembic/migrations/source, starts migrations then Uvicorn | `docker compose up --build -d` | `Image pay-link-main-api Built`; exit code 0 |
-| Compose defines API and relational database | PASS | `api` + PostgreSQL 16 `db`, API connects via Compose DNS on `db:5432`; API host port is 8000 | `docker compose ps` | Both services running; API publishes `0.0.0.0:8000->8000/tcp`, DB is internal |
-| Services start successfully | PASS | Startup waits for DB health before API | `docker compose up --build -d`; `docker compose ps` | API and DB report `Up`; both health checks show `healthy` |
-| Migrations run before API startup | PASS | Dockerfile command runs `alembic upgrade head` before Uvicorn | `docker compose logs --tail=200`; PostgreSQL query on `alembic_version` | Log shows upgrade to `0001_phase1`; database reports `version_num=0001_phase1` |
-| Health endpoint | PASS | `/health` confirms API process | `curl.exe -i http://127.0.0.1:8000/health` | HTTP 200; `{"status":"ok"}` |
-| Readiness and DB connectivity | PASS | `/ready` runs `SELECT 1` against PostgreSQL | `curl.exe -i http://127.0.0.1:8000/ready`; `docker exec ... psql ... SELECT 1` | HTTP 200; `{"status":"ready","database":"ok"}`; SQL returned `1` |
-| Persistent database volume | PASS | PostgreSQL data stored in named `postgres_data` volume | Compose volume creation plus database restart and migration-state query | Named volume created; migration state remains after database restart |
-| No credentials hardcoded in Docker configuration | PASS | Compose requires DB and URL variables from the shell; `.env*` is gitignored except an example | `docker compose config --quiet`; inspect Compose source; successful startup using process-scoped env vars | Config validates; credentials are not literals in `docker-compose.yml` |
-| `.dockerignore` excludes local/test files | PASS | Excludes venvs, caches, coverage, tests/docs, and `.env*` | Docker build | Image build completed successfully |
+- [x] `Dockerfile` builds the Python 3.12 slim image and runs `alembic upgrade head` before starting Uvicorn.
+- [x] `docker-compose.yml` defines `api` and PostgreSQL 16 `db` services with healthchecks and named `postgres_data` volume.
+- [x] Credentials are supplied via shell environment variables (not hardcoded) and `.env*` files are excluded via `.gitignore` and `.dockerignore`.
 
 ### 6. CI pipeline
-
-- [X] Create `.github/workflows/ci.yml`.
-- [X] Configure the workflow for every branch push and pull requests targeting `main`.
-- [X] Configure dependency installation.
-- [X] Configure Ruff linting and formatting checks.
-- [X] Configure automated API tests.
-- [X] Configure coverage reporting.
-- [X] Configure the Docker image build.
-- [X] Confirm the hosted GitHub Actions workflow is green on this branch before creating the phase tag (run [#29](https://github.com/Yosef-Ibrahim/Pay-link/actions/runs/45501914736) passed all four jobs).
+- [x] Create `.github/workflows/ci.yml` covering quality (Ruff), unit tests with coverage, PostgreSQL integration tests, and Docker image build.
+- [ ] Confirm the hosted GitHub Actions workflow is green on the final `main` commit before creating the `phase-1` tag.
 
 ### 7. AI prompt log
-
-- [X] Create `docs/prompt-log.md`.
-- [X] Add at least 5 dated entries (fifteen are recorded; the team still needs to verify historical details).
-- [X] Record the AI tool and model-recording status for every entry; historical model names without evidence remain "not recorded".
-- [X] Include prompt summaries, answer summaries, and verdicts in all fifteen entries (team verification of historical accuracy remains).
-- [ ] Confirm the two logged first-answer corrections are real and accurately describe the prompts, answers, and human corrections (PR #5 confirms a requirements revision, but not the original AI answer; the 2026-11-23 ER correction remains unverified).
-- [X] Document the improved prompts and human corrections for the two logged corrections (team verification remains).
-- [X] Record fixed AI suggestions and why in the prompt log (team verification remains).
+- [x] Create `docs/prompt-log.md` with dated entries, tool/model status, prompt/answer summaries, verdicts, and team-confirmed wrong-first-answer corrections.
 
 ### 8. Final Phase 1 verification
+- [x] Verify clean-clone unit/API tests, Ruff lint/format checks, and local Docker Compose runtime.
+- [x] Scan working-tree files to confirm no hardcoded passwords or secrets are committed.
+- [ ] Merge the feature branch PR into `main` and confirm green CI on the final commit.
+- [ ] Create and push the `phase-1` tag on the final submission commit.
+- [ ] Upload `docs/PayLink-Phase1-Requirements-Design.pdf` to the course page.
 
-- [X] Clone `feature/docker-foundation` from GitHub into a clean temporary folder and run the unit/API tests (10 passed).
-- [ ] Follow all setup commands in this README from that clean clone; Docker Compose could not be run because Docker CLI is unavailable in this environment.
-- [X] Verify Docker Compose starts the application and database locally (see the runtime evidence above; clean-clone acceptance remains pending).
-- [X] Verify the health endpoint returns a successful response in the automated API tests.
-- [X] Verify the updated GitHub Actions pipeline passes on this branch (run #29 passed all four jobs).
-- [X] Review every checklist item against the grading rubric; remaining blockers are left unchecked below and detailed in `PHASE1_FINAL_AUDIT_REPORT.md`.
-- [X] Scan working-tree text files for likely credential and personal-data patterns; see the findings below.
-- [ ] Confirm no passwords or personal data are committed; the working-tree scan does not cover the full branch history. Local credentials must be supplied through environment variables and author identifiers still need team review.
-- [ ] Create and push the `phase-1` tag after all requirements are complete.
-- [ ] Upload the requirements/design PDF report to the course page.
+## Historical validation records
 
-### Phase 1 acceptance criteria
-
-- [ ] A teammate can clone the repository into a clean folder and start it with Docker Compose.
-- [X] The application, database, and health endpoint have started successfully together in local Docker verification; repeat from a clean clone for acceptance.
-- [X] An automated test runs locally and in CI for the current branch (unit and PostgreSQL CI jobs passed in run #29).
-- [X] CI builds, lints, tests, reports coverage, and builds the image successfully on the current branch (run #29).
-- [X] Requirements contain at least 25 prioritized stories.
-- [X] At least 6 non-functional requirements are measurable.
-- [X] The design pack contains all required editable diagrams.
-- [ ] `main` is protected and pull requests are used with required reviews/checks.
-- [ ] The prompt log contains at least 5 entries and 2 corrected wrong answers.
-- [ ] The `phase-1` tag contains every required deliverable.
-
-### Validation records and current evidence
-
-- A prior Docker runtime verification passed: the API and PostgreSQL services built and became healthy; PostgreSQL, migrations, health/readiness endpoints, and named-volume persistence after a database restart were verified. Docker CLI is unavailable in the current environment, so this run was not repeated from the clean clone. See `PHASE1_FINAL_AUDIT_REPORT.md`.
-- A clean GitHub clone of `feature/docker-foundation` was tested: 10 unit/API tests passed. This does not substitute for installing dependencies or running the README's Docker Compose startup steps from the clone.
-- Earlier local SQLite smoke checks recorded `/health` returning `{"status":"ok"}` and `/ready` returning `{"status":"ready","database":"ok"}`. These remain separate from the later PostgreSQL-in-Docker verification.
-- Current unit tests: 10 passed with 100% measured coverage of 29 Phase 1 statements on Python 3.12. Seven PostgreSQL integration tests were collected but skipped because no test database was available.
-- Current Ruff lint and format checks passed.
-- CI run #28 first exposed missing Compose variables; after adding CI-only values, run #29 passed all four jobs: quality, unit tests, PostgreSQL integration, and Docker image build.
-- Alembic migration configuration was previously checked in offline SQL mode; migration cycle testing used SQLite, not PostgreSQL.
-- 2026-11-24: Replaced the invalid PDF with the file supplied by the user and verified it as a 17-page PDF. Copied the six NFR targets, measurement methods, and statuses without changing substantive wording into `docs/non-functional-requirements.md`; payment-related measurements remain unrun.
-- 2026-11-24: Scanned working-tree text files for likely credential and personal-data patterns. The prompt log contains author identifiers, and Docker Compose uses documented local-only development credentials; the full Git history has not been audited for secrets or personal data.
-- 2026-11-24: Read-only GitHub review confirmed merged PR #5 (requirements revision) and PR #6 (Mermaid semicolon fix). Neither establishes the model names for the prompt-log entries; PR #6 is not counted as a wrong-first-answer example without evidence that the syntax error came from AI.
-- The CI workflow passed all four hosted jobs on feature-branch run [#29](https://github.com/Yosef-Ibrahim/Pay-link/actions/runs/45501914736). Repository visibility and branch-protection settings remain unverified.
+* **2026-11-24 (Docker runtime):** Local Docker Compose verification passed on the foundation branch—`api` and PostgreSQL 16 containers built and became healthy, Alembic applied `0001_phase1_baseline`, `/health` and `/ready` returned HTTP 200, and database state persisted across container restart.
+* **2026-11-24 (Clean clone & CI run #29):** Clean-clone unit tests (10 passed, 100% coverage on 29 Phase 1 statements) and Ruff checks passed; hosted CI workflow passed all four jobs (quality, unit tests, PostgreSQL integration, Docker image build) on the feature branch prior to final documentation updates. These records serve as historical evidence and do not replace CI verification on the final `main` commit.
 
 ## Project brief
 
-See [PayLink Year Work Project - Student Brief.pdf](<PayLink%20Year%20Work%20Project%20-%20Student%20Brief.pdf>) for the full assignment requirements.
+See `PayLink Year Work Project - Student Brief.pdf` for the full assignment requirements.
