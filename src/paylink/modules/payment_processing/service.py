@@ -335,6 +335,7 @@ class PaymentService:
             payments_in_window=int(recent) + 1,
             daily_total=Decimal(str(daily_total or 0)),
             account_blocked_until=customer.blocked_until,
+            account_status=customer.status,
         )
 
     @staticmethod

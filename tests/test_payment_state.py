@@ -27,8 +27,7 @@ def test_the_documented_happy_path_is_allowed() -> None:
 
 def test_a_timeout_moves_the_payment_to_unknown() -> None:
     assert (
-        next_state(PaymentState.SENT_TO_BILLER, PaymentEvent.BILLER_TIMEOUT)
-        is PaymentState.UNKNOWN
+        next_state(PaymentState.SENT_TO_BILLER, PaymentEvent.BILLER_TIMEOUT) is PaymentState.UNKNOWN
     )
 
 

@@ -27,6 +27,7 @@ class PaymentContext:
     payments_in_window: int
     daily_total: Decimal
     account_blocked_until: datetime | None
+    account_status: str = "active"
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ class FraudCheck(Protocol):
 
 class BlockedAccountCheck:
     def check(self, context: PaymentContext) -> FraudRejection | None:
+        if context.account_status == "blocked":
+            return FraudRejection("Account is blocked")
         if context.account_blocked_until and context.account_blocked_until > context.now:
             return FraudRejection("Account is blocked")
         return None
