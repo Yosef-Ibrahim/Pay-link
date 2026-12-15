@@ -1,0 +1,337 @@
+"""Payment HTTP routes (P3), callbacks (P2) and refund requests (P1)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from paylink.audit import AuditRecord, record_audit
+from paylink.auth import require_admin_token
+from paylink.database import get_db_session
+from paylink.deps import get_runtime
+from paylink.events import EventBus
+from paylink.modules.accounts_wallet.models import RefundRequestRecord
+from paylink.modules.accounts_wallet.service import WalletService
+from paylink.modules.biller_catalog.service import BillerCatalog, CatalogNotFound
+from paylink.modules.biller_integration.contracts import (
+    InquiryRequest,
+    PaymentOutcome,
+)
+from paylink.modules.biller_integration.errors import BillerIntegrationError
+from paylink.modules.fees_commissions.engine import FeeEngine
+from paylink.modules.notifications.service import NotificationService
+from paylink.modules.payment_processing.idempotency import IdempotencyConflict
+from paylink.modules.payment_processing.models import PaymentAttemptRecord, PaymentRecord
+from paylink.modules.payment_processing.service import (
+    CustomerNotFound,
+    InvalidPaymentRequest,
+    NewPayment,
+    PaymentNotFound,
+    PaymentService,
+    PaymentView,
+    ServiceNotAvailable,
+)
+from paylink.modules.payment_processing.states import PaymentState
+from paylink.money import require_positive_money
+from paylink.runtime import Runtime
+
+payments_router = APIRouter(prefix="/payments", tags=["payments"])
+inquiry_router = APIRouter(prefix="/inquiries", tags=["inquiries"])
+callbacks_router = APIRouter(prefix="/billers", tags=["biller callbacks"])
+refund_admin_router = APIRouter(prefix="/admin/refund-requests", tags=["refunds"])
+
+CALLBACK_OUTCOMES = {
+    "paid": PaymentOutcome.COMPLETED,
+    "completed": PaymentOutcome.COMPLETED,
+    "success": PaymentOutcome.COMPLETED,
+    "failed": PaymentOutcome.FAILED,
+    "refused": PaymentOutcome.FAILED,
+    "rejected": PaymentOutcome.FAILED,
+    "unknown": PaymentOutcome.UNKNOWN,
+    "processing": PaymentOutcome.UNKNOWN,
+}
+
+
+class PaymentCreate(BaseModel):
+    customer_id: UUID
+    service_id: UUID
+    amount: Decimal
+    customer_inputs: dict[str, str] = Field(default_factory=dict)
+    agent_id: UUID | None = None
+
+    @field_validator("amount")
+    @classmethod
+    def check_amount(cls, value: Decimal) -> Decimal:
+        return require_positive_money(value, "amount")
+
+
+class PaymentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    reference: str
+    state: str
+    amount: Decimal
+    fee: Decimal
+    biller_reference: str | None = None
+    reason: str | None = None
+
+
+class AttemptResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    result: str
+    biller_reference: str | None
+    attempted_at: datetime
+
+
+class AuditResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    actor: str
+    reason: str
+    occurred_at: datetime
+
+
+class PaymentHistoryResponse(BaseModel):
+    payment: PaymentResponse
+    attempts: list[AttemptResponse]
+    audit: list[AuditResponse]
+
+
+class InquiryBody(BaseModel):
+    biller_key: str = Field(min_length=1)
+    customer_inputs: dict[str, str] = Field(default_factory=dict)
+
+
+class InquiryResponse(BaseModel):
+    amount: Decimal
+    service_fee: Decimal
+    total: Decimal
+    biller_reference: str
+
+
+class CallbackBody(BaseModel):
+    reference: str = Field(min_length=1)
+    status: str = Field(min_length=1)
+    message: str | None = None
+
+
+class RefundRequestBody(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RefundReviewBody(BaseModel):
+    approve: bool
+    reviewer: str = Field(default="support", min_length=1, max_length=120)
+
+
+class RefundRequestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    payment_id: UUID
+    reason: str
+    status: str
+
+
+def _payment_service(session: Session, runtime: Runtime) -> PaymentService:
+    bus = EventBus()
+    NotificationService(session, config=runtime.config, senders=runtime.senders, bus=bus).register()
+    return PaymentService(session, config=runtime.config, adapters=runtime.adapters, bus=bus)
+
+
+@payments_router.post("", response_model=PaymentResponse, status_code=status.HTTP_201_CREATED)
+async def create_payment(
+    request: PaymentCreate,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    session: Session = Depends(get_db_session),
+    runtime: Runtime = Depends(get_runtime),
+) -> PaymentView:
+    service = _payment_service(session, runtime)
+    try:
+        return await service.create(
+            NewPayment(
+                customer_id=request.customer_id,
+                service_id=request.service_id,
+                amount=request.amount,
+                customer_inputs=request.customer_inputs,
+                agent_id=request.agent_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+    except IdempotencyConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except (CustomerNotFound, ServiceNotAvailable) as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except (InvalidPaymentRequest, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@payments_router.get("/{reference}", response_model=PaymentResponse)
+def read_payment(
+    reference: str,
+    session: Session = Depends(get_db_session),
+    runtime: Runtime = Depends(get_runtime),
+) -> PaymentView:
+    try:
+        payment = _payment_service(session, runtime).get(reference)
+    except PaymentNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return PaymentView(
+        id=payment.id,
+        reference=payment.reference,
+        state=PaymentState(payment.state),
+        amount=payment.amount,
+        fee=payment.fee,
+        biller_reference=payment.biller_reference,
+    )
+
+
+@payments_router.get("/{reference}/history", response_model=PaymentHistoryResponse)
+def read_payment_history(
+    reference: str,
+    session: Session = Depends(get_db_session),
+    runtime: Runtime = Depends(get_runtime),
+) -> PaymentHistoryResponse:
+    try:
+        payment = _payment_service(session, runtime).get(reference)
+    except PaymentNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    attempts = session.scalars(
+        select(PaymentAttemptRecord)
+        .where(PaymentAttemptRecord.payment_id == payment.id)
+        .order_by(PaymentAttemptRecord.attempted_at)
+    ).all()
+    audit = session.scalars(
+        select(AuditRecord)
+        .where(AuditRecord.payment_id == payment.id)
+        .order_by(AuditRecord.occurred_at)
+    ).all()
+    return PaymentHistoryResponse(
+        payment=PaymentResponse(
+            id=payment.id,
+            reference=payment.reference,
+            state=payment.state,
+            amount=payment.amount,
+            fee=payment.fee,
+            biller_reference=payment.biller_reference,
+        ),
+        attempts=[AttemptResponse.model_validate(item) for item in attempts],
+        audit=[AuditResponse.model_validate(item) for item in audit],
+    )
+
+
+@payments_router.post(
+    "/{reference}/refund-requests",
+    response_model=RefundRequestResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def request_refund(
+    reference: str,
+    request: RefundRequestBody,
+    session: Session = Depends(get_db_session),
+    runtime: Runtime = Depends(get_runtime),
+) -> RefundRequestRecord:
+    try:
+        payment = _payment_service(session, runtime).get(reference)
+    except PaymentNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    if PaymentState(payment.state) is not PaymentState.COMPLETED:
+        raise HTTPException(
+            status_code=409,
+            detail="Only a completed payment can be refunded",
+        )
+    record = RefundRequestRecord(payment_id=payment.id, reason=request.reason, status="pending")
+    session.add(record)
+    session.commit()
+    return record
+
+
+@refund_admin_router.post("/{request_id}/review", response_model=RefundRequestResponse)
+def review_refund(
+    request_id: UUID,
+    request: RefundReviewBody,
+    _actor: str = Depends(require_admin_token),
+    session: Session = Depends(get_db_session),
+) -> RefundRequestRecord:
+    record = session.get(RefundRequestRecord, request_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Refund request not found")
+    if record.status != "pending":
+        raise HTTPException(status_code=409, detail="Refund request was already reviewed")
+    payment = session.get(PaymentRecord, record.payment_id)
+    if payment is None:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    record.status = "approved" if request.approve else "rejected"
+    record.reviewed_at = datetime.now(UTC)
+    record.reviewed_by = request.reviewer
+    if request.approve:
+        wallets = WalletService(session)
+        wallet = wallets.wallet_for_owner("customer", payment.customer_id)
+        wallets.refund(
+            wallet.id,
+            payment.amount + payment.fee,
+            actor=request.reviewer,
+            payment_id=payment.id,
+        )
+    record_audit(
+        session,
+        actor=request.reviewer,
+        reason=f"Refund request {record.status}",
+        payment_id=payment.id,
+    )
+    session.commit()
+    return record
+
+
+@callbacks_router.post("/{biller_key}/callbacks", response_model=PaymentResponse)
+def payment_callback(
+    biller_key: str,
+    request: CallbackBody,
+    session: Session = Depends(get_db_session),
+    runtime: Runtime = Depends(get_runtime),
+) -> PaymentView:
+    outcome = CALLBACK_OUTCOMES.get(request.status.lower())
+    if outcome is None:
+        raise HTTPException(status_code=422, detail="Unknown callback status")
+    try:
+        return _payment_service(session, runtime).handle_callback(
+            biller_key=biller_key,
+            biller_reference=request.reference,
+            outcome=outcome,
+            reason=request.message,
+        )
+    except PaymentNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@inquiry_router.post("", response_model=InquiryResponse)
+async def inquire(
+    request: InquiryBody,
+    session: Session = Depends(get_db_session),
+    runtime: Runtime = Depends(get_runtime),
+) -> InquiryResponse:
+    try:
+        biller = BillerCatalog(session).get_active(request.biller_key)
+    except CatalogNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    adapter = runtime.adapters.create(biller.adapter_key)
+    try:
+        result = await adapter.inquire(
+            InquiryRequest(
+                service_key=biller.adapter_key,
+                customer_inputs=request.customer_inputs,
+            )
+        )
+    except BillerIntegrationError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+    quote = FeeEngine(runtime.config).quote(biller.adapter_key, result.amount)
+    return InquiryResponse(
+        amount=result.amount,
+        service_fee=quote.service_fee,
+        total=quote.total,
+        biller_reference=result.biller_reference,
+    )
