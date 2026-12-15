@@ -1,12 +1,12 @@
 # PayLink
 
-PayLink is a bill-payment and digital-wallet backend project. The current Phase 1 version is a project foundation, not a working payment system: it provides a FastAPI application, health checks, PostgreSQL and Alembic scaffolding, Docker configuration, tests, CI configuration, requirements, and design diagrams.
+PayLink is a bill-payment and digital-wallet backend project now entering Phase 2. The repository has the FastAPI/PostgreSQL foundation, a shared 16-table schema migration, initial Biller Catalog APIs, and provider adapter interfaces; the complete payment system is still under development.
 
-Payment, wallet, biller, notification, and reconciliation business behavior is planned for Phase 2.
+Wallet and payment processing, notifications, and reconciliation remain Phase 2 work.
 
 ## Quick start
 
-The easiest way to run the API and database together is Docker Compose.
+The easiest way to run the API, PostgreSQL, and three mock billers together is Docker Compose.
 
 ### 1. Install the prerequisites
 
@@ -34,13 +34,25 @@ $env:POSTGRES_DB = "paylink"
 $env:POSTGRES_USER = "paylink"
 $securePassword = Read-Host -AsSecureString "Local development PostgreSQL password"
 $env:POSTGRES_PASSWORD = (New-Object System.Net.NetworkCredential("", $securePassword)).Password
+$adminToken = Read-Host -AsSecureString "Local development catalog administrator token"
+$env:PAYLINK_ADMIN_TOKEN = (New-Object System.Net.NetworkCredential("", $adminToken)).Password
+$electrocoSecret = Read-Host -AsSecureString "Local ElectroCo v2 signing secret"
+$env:ELECTROCO_V2_SIGNING_SECRET = (New-Object System.Net.NetworkCredential("", $electrocoSecret)).Password
 $dbUser = [uri]::EscapeDataString($env:POSTGRES_USER)
 $dbPassword = [uri]::EscapeDataString($env:POSTGRES_PASSWORD)
 $env:DATABASE_URL = "postgresql+psycopg://${dbUser}:${dbPassword}@db:5432/$($env:POSTGRES_DB)"
 docker compose up --build -d
 ```
 
-The first run builds the API image, starts PostgreSQL, waits for the database to be healthy, applies Alembic migrations, and starts FastAPI. When startup finishes, open:
+`PAYLINK_ADMIN_TOKEN` protects the catalog administration routes. It is
+optional for starting the API, but the write routes return `503` until it is
+configured. `ELECTROCO_V2_SIGNING_SECRET` enables signed ElectroCo v2 mock
+requests. Supply local-only values; do not commit them.
+
+The first run builds the API and mock-biller images, starts PostgreSQL and all
+three mock billers, waits for healthy dependencies, applies Alembic migrations,
+and starts FastAPI. Mock-biller ports are internal to the Compose network.
+When startup finishes, open:
 
 * API health: http://localhost:8000/health
 * API and database readiness: http://localhost:8000/ready
@@ -159,9 +171,11 @@ Pay-link/
 │   ├── prompt-log.md
 │   └── requirements.md
 ├── PHASE1_FINAL_AUDIT_REPORT.md
+├── plan.md
 ├── migrations/
 │   ├── versions/
-│   │   └── 0001_phase1_baseline.py
+│   │   ├── 0001_phase1_baseline.py
+│   │   └── 0002_phase2_schema.py
 │   ├── env.py
 │   └── script.py.mako
 ├── src/
@@ -201,49 +215,63 @@ Pay-link/
 * FastAPI generates the interactive API documentation at `/docs`.
 
 ### Database and migrations
-* `src/paylink/database.py` configures the SQLAlchemy engine and shared model base, and provides the readiness check.
-* `alembic.ini` and `migrations/` configure Alembic database migrations.
-* `0001_phase1_baseline.py` is an intentionally empty starting migration. The Phase 1 project has not created wallet/payment tables yet.
-* Add future schema changes as reviewed migrations; do not edit an already-applied migration.
+
+- `src/paylink/database.py` configures the SQLAlchemy engine and shared model base, and provides the readiness check.
+- `alembic.ini` and `migrations/` configure Alembic database migrations.
+- `0001_phase1_baseline.py` preserves the empty Phase 1 starting revision.
+- `0002_phase2_schema.py` adds the shared Phase 2 schema for the 16 entities in the ER diagram.
+- Add future schema changes as reviewed migrations; do not edit an already-applied migration.
 
 ### Planned application modules
-The folders under `src/paylink/modules/` define the required modular-monolith boundaries:
-* `accounts_wallet`: customers, wallets, ledger, holds, and top-ups.
-* `biller_catalog`: billers, services, and required inquiry fields.
-* `payment_processing`: payment orchestration, state changes, and idempotency.
-* `biller_integration`: protocol adapters for ElectroCo, AquaCo, and TopUpNet.
-* `fees_commissions`: service fees, promotions, and agent commissions.
-* `notifications`: SMS, push, email, and delivery retries.
 
-These are currently package boundaries only. Business behavior will be added in Phase 2. See `docs/architecture.md` and `docs/design/architecture.mmd` for the selected hexagonal modular-monolith design, its dependency rule, layers, module responsibilities, and implementation limits. The six packages do not yet contain business interfaces or implementations.
+The folders under `src/paylink/modules/` define the modular-monolith boundaries:
+
+- `accounts_wallet`: customers, wallets, ledger, holds, and top-ups.
+- `biller_catalog`: billers, services, and required inquiry fields.
+- `payment_processing`: payment orchestration, state changes, and idempotency.
+- `biller_integration`: protocol adapters for ElectroCo, AquaCo, and TopUpNet.
+- `fees_commissions`: service fees, promotions, and agent commissions.
+- `notifications`: SMS, push, email, and delivery retries.
+
+The Biller Catalog has initial persisted CRUD/read APIs and the Biller
+Integration package has the common adapter contract, Factory, and ElectroCo,
+AquaCo, and TopUpNet protocol adapters, plus three Compose mock services.
+Payment orchestration and callback delivery remain in progress.
+These are early Phase 2 implementations, not the complete business system.
+See [docs/architecture.md](docs/architecture.md) and
+[docs/design/architecture.mmd](docs/design/architecture.mmd) for the selected
+hexagonal modular-monolith design, its dependency rule, layers, module
+responsibilities, and implementation limits.
 
 ### Requirements and design
 
-`docs/requirements.md` documents 28 prioritized Given/When/Then user stories, business rules, and confirmed team decisions. Promotions use inclusive UTC boundaries with at most one globally active promotion. Idempotency is scoped per initiating account and key, using a SHA-256 request hash and HTTP 409 on payload mismatch.
+- `docs/requirements.md` contains the problem summary, stakeholders, 28 prioritized Given/When/Then user stories, business rules, and questions for the team to resolve. [`docs/non-functional-requirements.md`](docs/non-functional-requirements.md) contains the supplied PDF's six NFRs copied without changing their targets or measurement wording, plus a separate assessment.
+- The requirements document records confirmed decisions including inclusive UTC promotion boundaries, one globally active promotion, and account-scoped idempotency with a SHA-256 request hash and HTTP 409 on payload mismatch.
+- `docs/design/*.mmd` contains editable Mermaid source for the use-case, domain-class, pay-bill and failed-payment sequences, completed-payment refund request, payment state, database ER, and architecture diagrams. These are source files, not exported images.
+- `plan.md` maps Phase 2 milestones, team workstreams, acceptance criteria, and unresolved decisions from `steps.pdf` and the official student brief.
+- [`docs/design/architecture.mmd`](docs/design/architecture.mmd) is the editable hexagonal modular-monolith architecture diagram.
+- `docs/PayLink-Phase1-Requirements-Design.pdf` was replaced with the PDF supplied by the user and validated as a 17-page PDF. Course upload remains outstanding.
+- `docs/prompt-log.md` records historical model names as not recorded where there is no evidence, includes the model/tool inventory reported by the user, and records the current task. Historical model mapping and claimed first-answer corrections still need team verification.
 
-`docs/non-functional-requirements.md` defines six NFR targets and measurement methods. Actual Phase 1 NFR measurements remain outstanding.
+### Phase 1 submission status
 
-`docs/design/` contains the editable Mermaid design sources. The PDF and these sources must represent the same final design.
-
-`docs/PayLink-Phase1-Requirements-Design.pdf` contains the final requirements and design report. Course upload must be confirmed separately.
-
-`docs/prompt-log.md` records the prompts, answer summaries, verdicts, and team-confirmed wrong-first-answer corrections.
-
-### Final submission status
-
-The `phase-1` tag must point to the final submission commit. Confirm passing CI for that commit, instructor and TA access, branch protection, and successful course-page upload. Earlier validation records are historical evidence, not verification of the final commit.
+The `phase-1` tag, passing CI for the final submission commit, instructor and TA access, branch protection, and successful course-page upload were Phase 1 submission checks. Confirm any remaining course submission requirements separately.
 
 ### Docker, CI, and tests
-* `Dockerfile` builds the FastAPI application image.
-* `docker-compose.yml` starts the API and PostgreSQL for local development.
-* `requirements-dev.txt` lists runtime and development/test dependencies.
-* `requirements.txt` contains runtime dependencies only and is used in the API container; development tools are installed only in the test/CI environment.
-* `pyproject.toml` configures the Python package, pytest, coverage, and Ruff.
-* `tests/test_health.py` tests the health and readiness endpoints.
-* `tests/test_database.py` tests database-check success and failure; `tests/test_migrations.py` exercises the baseline migration cycle on temporary SQLite.
-* `tests/integration/` contains PostgreSQL-only integration tests.
-* `.github/workflows/ci.yml` defines separate quality, unit, PostgreSQL integration, and Docker-build jobs for branch pushes and pull requests targeting `main`.
-* `PHASE1_FINAL_AUDIT_REPORT.md` is the consolidated audit, testing record, evidence checklist, and remaining-task report.
+
+- `Dockerfile` builds the FastAPI application image.
+- `docker-compose.yml` starts the API and PostgreSQL for local development.
+- `requirements-dev.txt` lists runtime and development/test dependencies.
+- `requirements.txt` contains runtime dependencies only and is used in the API
+  container; development tools are installed only in the test/CI environment.
+- `pyproject.toml` configures the Python package, pytest, coverage, and Ruff.
+- `tests/test_health.py` tests the health and readiness endpoints;
+  `tests/test_biller_catalog.py` and `tests/test_biller_integration.py` cover
+  catalog behavior and provider protocol mapping.
+- `tests/test_database.py` tests database-check success and failure; `tests/test_migrations.py` exercises the Phase 2 migration cycle on temporary SQLite.
+- `tests/integration/` contains PostgreSQL-only integration tests. They have not yet been executed against a PostgreSQL server; see the PostgreSQL section in `PHASE1_FINAL_AUDIT_REPORT.md`.
+- `.github/workflows/ci.yml` defines separate quality, unit, PostgreSQL integration, and Docker-build jobs. Pushes to all branches now trigger the workflow; pull requests targeting `main` and manual dispatch are also configured. Hosted run #29 passed all four jobs on this branch.
+- `PHASE1_FINAL_AUDIT_REPORT.md` is the consolidated audit, testing record, evidence checklist, and remaining-task report.
 
 ## Database migrations
 

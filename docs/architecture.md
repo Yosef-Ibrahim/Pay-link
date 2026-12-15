@@ -55,12 +55,12 @@ event-driven flow for Notifications and Reconciliation.
 
 ## Module ownership and contracts
 
-| Module | Owns | Public contract to expose in Phase 2 | Current Phase 1 status |
-| --- | --- | --- | --- |
+| Module | Owns | Public contract | Current implementation status |
+|---|---|---|---|
 | Accounts and Wallet | Customer/agent account data, wallets, holds, ledger entries, top-ups, and wallet refunds | Account/wallet use cases and a wallet/ledger port; other modules cannot write wallet rows directly | Package boundary only |
-| Biller Catalog | Biller, service, and required-input definitions and active status | Catalog query and admin-management use cases | Package boundary only |
+| Biller Catalog | Biller, service, and required-input definitions and active status | Catalog query and admin-management use cases | Initial SQLAlchemy persistence, public catalog reads, and token-protected admin CRUD |
 | Payment Processing | Payment lifecycle, idempotency records, payment attempts, orchestration, and pre-hold fraud checks (daily limits, velocity rules, and blocked-account checks) | Payment commands/queries and payment outcome events | Package boundary only |
-| Biller Integration | Provider-specific request/response mapping, biller timeout handling, scheduled re-query retries, and asynchronous callback protocol handling | Common inquiry/pay/query adapter port implemented by one adapter per biller | Package boundary only |
+| Biller Integration | Provider-specific request/response mapping, biller timeout handling, scheduled re-query retries, and asynchronous callback protocol handling | Common inquiry/pay/query adapter port implemented by one adapter per biller | Common adapter contract, Factory, initial ElectroCo/AquaCo/TopUpNet HTTP adapters, three Compose mock services, and ElectroCo v2 signing/conversion; callback delivery remains in progress |
 | Fees and Commissions | Fee rules, promotions, and commission calculations | Fee quote and commission calculation use cases | Package boundary only |
 | Notifications | Message requests, delivery state, retry count, and templates | Notification request port and delivery status/event contract | Package boundary only |
 | Reconciliation | Settlement-file ingestion, comparison, and discrepancy reports | Reconciliation command/query use cases; settlement result events | Additional planned module; package not yet present |
@@ -73,20 +73,26 @@ service-fee commission upon completion) are documented in
 
 ## Data ownership
 
-* PostgreSQL is the shared relational database for the modular monolith.
-* A module owns its tables and is the only module allowed to write them.
-* Other modules read data through that owner's public application contract;
-shared business tables and cross-module ORM relationships are avoided.
-* Ledger entries are the source of truth for wallet money movements; balances
-must not be overwritten as standalone mutable values.
-* Reconciliation owns settlement runs and discrepancy records; it reports
-findings for support review and does not silently rewrite payment or ledger
-history.
-* Alembic migrations are versioned in `migrations/`. The current baseline
-migration creates only Alembic's version table; no business schema exists.
-* The conceptual logical schema is defined in [`docs/design/database-er.mmd`](design/database-er.mmd).
-  It is design only: no business tables or migrations exist yet. Confirm with
-  course staff when the brief's requirement of at least 10 tables is due.
+- PostgreSQL is the shared relational database for the modular monolith.
+- A module owns its tables and is the only module allowed to write them.
+- Other modules read data through that owner's public application contract;
+  shared business tables and cross-module ORM relationships are avoided.
+- Ledger entries are the source of truth for wallet money movements; balances
+  must not be overwritten as standalone mutable values.
+- Reconciliation owns settlement runs and discrepancy records; it reports
+  findings for support review and does not silently rewrite payment or ledger
+  history.
+- Alembic migrations are versioned in `migrations/`. Revision `0001_phase1`
+  preserves the empty Phase 1 baseline; `0002_phase2_schema` creates the shared
+  16-table Phase 2 schema. The wallet owner uses a `owner_type`/`owner_id`
+  pair because customers and agents share the wallet table; that polymorphic
+  link cannot be enforced by a direct foreign key.
+- The schema is a shared persistence foundation. Each module remains the sole
+  owner of writes to its tables, and cross-module behavior goes through public
+  application contracts or events.
+- The conceptual logical schema is maintained in
+  [`docs/design/database-er.mmd`](design/database-er.mmd); the migration
+  implements its shared 16-table Phase 2 persistence foundation.
 
 ## Current runtime
 
@@ -101,6 +107,12 @@ GET /ready
   -> SQLAlchemy engine configured by DATABASE_URL
   -> SELECT 1 against PostgreSQL
 
+GET /billers and GET /billers/{adapter_key}
+  -> public catalog reads; inactive billers and services are omitted
+
+/admin/billers and /admin/services
+  -> catalog writes protected by the configured PAYLINK_ADMIN_TOKEN
+
 Container startup
   -> PostgreSQL health check
   -> Alembic upgrade head
@@ -109,9 +121,10 @@ Container startup
 ```
 
 `src/paylink/main.py`, `src/paylink/database.py`, the Alembic environment,
-tests, and Docker Compose form the current foundation. No business HTTP
-adapter, application use case, domain aggregate, repository port, biller
-adapter, notification adapter, or business table has been implemented yet.
+catalog module, initial biller adapters, mock-biller containers, tests, and
+Docker Compose form the current Phase 2 foundation. Payment orchestration,
+callback delivery, wallet behavior, and notification handling remain
+unimplemented.
 
 ## Quality and verification approach
 

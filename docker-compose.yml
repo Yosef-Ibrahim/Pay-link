@@ -21,10 +21,21 @@ services:
     build: .
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      PAYLINK_ADMIN_TOKEN: ${PAYLINK_ADMIN_TOKEN:-}
+      ELECTROCO_BASE_URL: http://mock-electroco:8000
+      AQUACO_BASE_URL: http://mock-aquaco:8000
+      TOPUPNET_BASE_URL: http://mock-topupnet:8000
+      ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-}
     ports:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+      mock-electroco:
+        condition: service_healthy
+      mock-aquaco:
+        condition: service_healthy
+      mock-topupnet:
         condition: service_healthy
     healthcheck:
       test:
@@ -35,6 +46,83 @@ services:
           "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)",
         ]
       interval: 10s
+      timeout: 3s
+      retries: 5
+
+  mock-electroco:
+    build: .
+    environment:
+      ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-}
+    command:
+      [
+        "uvicorn",
+        "paylink.modules.biller_integration.mocks.electroco:app",
+        "--app-dir",
+        "src",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  mock-aquaco:
+    build: .
+    command:
+      [
+        "uvicorn",
+        "paylink.modules.biller_integration.mocks.aquaco:app",
+        "--app-dir",
+        "src",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  mock-topupnet:
+    build: .
+    command:
+      [
+        "uvicorn",
+        "paylink.modules.biller_integration.mocks.topupnet:app",
+        "--app-dir",
+        "src",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 5s
       timeout: 3s
       retries: 5
 
