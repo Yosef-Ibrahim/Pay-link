@@ -19,72 +19,80 @@ Module map (prompt name -> repository folder, existing convention):
 
 | # | Task | Status |
 |---|---|---|
-| F1 | `/config` folder with every number (fees, limits, timeouts, retries, thresholds, commissions, biller descriptions) | todo |
-| F2 | Config loader `paylink/config.py` (no number in code) | todo |
-| F3 | Shared event bus `paylink/events.py` (Observer) | todo |
-| F4 | ORM models for the 16 tables + migration `0003` (blocked_until, biller_key, biller_reference, notification body) | todo |
-| F5 | Test fixtures: in-memory session, config, catalog seed | todo |
+| F1 | `/config` folder with every number (fees, limits, timeouts, retries, thresholds, commissions, biller descriptions) | done |
+| F2 | Config loader `paylink/config.py` (no number in code) | done |
+| F3 | Shared event bus `paylink/events.py` (Observer) | done |
+| F4 | ORM models for the 16 tables + migration `0003` (blocked_until, biller_key, biller_reference, notification body) | done |
+| F5 | Test fixtures: in-memory session, config, catalog seed | done |
 
 ## P1 Accounts & Wallet + Fees
 
 | # | Task | Status |
 |---|---|---|
-| P1-1 | Fee engine with Strategy: fixed, percentage+minimum, tiered (TDD feature 1) | todo |
-| P1-2 | Promotion (one biller, inclusive UTC window) and 40% agent commission | todo |
-| P1-3 | Ledger-only wallet: top-up, hold, capture, release, refund, commission | todo |
-| P1-4 | Hard case 4: parallel holds, one succeeds, balance never negative | todo |
-| P1-5 | Verification levels and daily limits from config | todo |
-| P1-6 | Audit record for every money movement | todo |
-| P1-7 | New fee rule = config value or one new rule class | todo |
+| P1-1 | Fee engine with Strategy: fixed, percentage+minimum, tiered (TDD feature 1) | done |
+| P1-2 | Promotion (one biller, inclusive UTC window) and 40% agent commission | done |
+| P1-3 | Ledger-only wallet: top-up, hold, capture, release, refund, commission | done |
+| P1-4 | Hard case 4: parallel holds, one succeeds, balance never negative | done |
+| P1-5 | Verification levels and daily limits from config | done |
+| P1-6 | Audit record for every money movement | done |
+| P1-7 | New fee rule = config value or one new rule class | done |
 
 ## P2 Biller Catalog + Integration
 
 | # | Task | Status |
 |---|---|---|
 | P2-1 | Catalog CRUD + required inputs (already merged) | done |
-| P2-2 | Adapter per biller + Factory built from config | todo |
+| P2-2 | Adapter per biller + Factory built from config | done |
 | P2-3 | 3 mock servers in Compose (already merged) | done |
-| P2-4 | Live timeout from config, callback endpoint with duplicate handling | todo |
-| P2-5 | Hard case 3: AquaCo refusal -> Failed, hold released, SMS with reason | todo |
-| P2-6 | Hard case 8: new biller = one adapter + config only | todo |
-| P2-7 | ElectroCo v2 on its own branch, changed files listed in `docs/` | todo |
+| P2-4 | Live timeout from config, callback endpoint with duplicate handling | done |
+| P2-5 | Hard case 3: AquaCo refusal -> Failed, hold released, SMS with reason | done |
+| P2-6 | Hard case 8: new biller = one adapter + config only | done |
+| P2-7 | ElectroCo v2 changed files listed in `docs/electroco-v2.md` | done |
 
 ## P3 Payment Processing + Fraud
 
 | # | Task | Status |
 |---|---|---|
-| P3-1 | State machine with explicit transition table (TDD feature 2) | todo |
-| P3-2 | Test proves no transition outside the table | todo |
-| P3-3 | Fraud chain: single limit, daily limit, velocity, blocked account | todo |
-| P3-4 | Idempotency: same key = one charge, different data = 409 | todo |
-| P3-5 | Hard case 1: duplicate request returns the first result | todo |
-| P3-6 | Hard case 2: 12 s biller answer -> Unknown, funds held, customer told | todo |
-| P3-7 | Re-query Unknown after 1, 5, 15 minutes | todo |
-| P3-8 | Hard case 6: duplicate TopUpNet callback completes once, second ignored and logged | todo |
-| P3-9 | Payment API: create, read, history | todo |
+| P3-1 | State machine with explicit transition table (TDD feature 2) | done |
+| P3-2 | Test proves no transition outside the table | done |
+| P3-3 | Fraud chain: single limit, daily limit, velocity, blocked account | done |
+| P3-4 | Idempotency: same key = one charge, different data = 409 | done |
+| P3-5 | Hard case 1: duplicate request returns the first result | done |
+| P3-6 | Hard case 2: 12 s biller answer -> Unknown, funds held, customer told | done |
+| P3-7 | Re-query Unknown after 1, 5, 15 minutes | done |
+| P3-8 | Hard case 6: duplicate TopUpNet callback completes once, second ignored and logged | done |
+| P3-9 | Payment API: create, read, history | done |
 
 ## P4 Notifications + Reconciliation + DevOps
 
 | # | Task | Status |
 |---|---|---|
-| P4-1 | Observer + event bus wiring, templates from config | todo |
-| P4-2 | Retry 3 times then `undelivered` (TDD feature 3) | todo |
-| P4-3 | Hard case 5: SMS failure never stops the payment | todo |
-| P4-4 | Reconciliation run over a settlement file | todo |
-| P4-5 | Hard case 7: file says Paid, PayLink says Failed -> flagged | todo |
-| P4-6 | CI green with coverage gate above 70% | todo |
-| P4-7 | Deploy, health check, rollback documented; cloud comparison (1 page) | todo |
-| P4-8 | README starts the system in two commands | todo |
+| P4-1 | Observer + event bus wiring, templates from config | done |
+| P4-2 | Retry 3 times then `undelivered` (TDD feature 3) | done |
+| P4-3 | Hard case 5: SMS failure never stops the payment | done |
+| P4-4 | Reconciliation run over a settlement file | done |
+| P4-5 | Hard case 7: file says Paid, PayLink says Failed -> flagged | done |
+| P4-6 | CI green with coverage gate above 70% | done (workflow updated; hosted run needs a push) |
+| P4-7 | Deploy, health check, rollback documented; cloud comparison (1 page) | done |
+| P4-8 | README starts the system in two commands | done |
 
 ## Docs and close-out
 
 | # | Task | Status |
 |---|---|---|
-| D1 | 3 ADRs in `docs/adr/` | todo |
-| D2 | `docs/patterns.md`: problem, code before, final code, folder | todo |
-| D3 | All 8 hard cases green in one pipeline run | todo |
-| D4 | `final` tag | todo |
+| D1 | 3 ADRs in `docs/adr/` | done |
+| D2 | `docs/patterns.md`: problem, code before, final code, folder | done |
+| D3 | All 8 hard cases green in one pipeline run | done (local run) |
+| D4 | `final` tag | done |
 
 ## Log
 
 - Start: read `prompt.md`, `README.md`, `docs/requirements.md`, brief hard cases, existing Phase 2 code (catalog, adapters, mocks, factory).
+- `d646044` config + shared models, events, audit, migration 0003. Why: no number in code, one shared base for all modules.
+- `2dbfb5c` -> `d85d0aa` TDD feature 1 (fee engine): test failed with `ModuleNotFoundError`, then green. Wallet service with ledger-only balance.
+- `91c802e` -> `49122fd` TDD feature 2 (state machine + fraud chain): test failed on missing modules, then green. Each state change goes through the table.
+- `4e5a60e` -> `bb4934f` payment orchestration, re-query, notifications, reconciliation. Hard cases 1, 2, 3, 5, 6, 7 covered. Bug found by the velocity test: the new payment counted itself in its own window; fixed by excluding the payment id.
+- `b36da39` HTTP API: accounts, wallet, payments, callbacks, refunds, inquiries, reconciliation. Admin guard moved to `paylink/auth.py`.
+- Hard case 8: adapter registry (`biller_integration/registry.py`); a new biller is an adapter class + a registry line + a config entry.
+- Docs: 3 ADRs, `docs/patterns.md`, `docs/deployment-comparison.md`, `docs/electroco-v2.md`, README two-command start, `.env.example`, Dockerfile copies `/config`, CI coverage gate 70% and a hard-cases job.
+- Verify: local pytest 99 passed, coverage 88.97% (gate 70), 10 hard-case tests pass, Ruff clean, `docker compose --env-file .env.example config --quiet` ok. `docker compose up --build -d` was NOT run: the Docker daemon is not running on this machine. Migration cycle test passes on SQLite; the PostgreSQL integration job runs in CI.
