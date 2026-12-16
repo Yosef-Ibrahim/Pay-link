@@ -151,7 +151,8 @@ Practical notes on the as-built code:
 docker compose up --build -d
   -> db (PostgreSQL 16, health check)
   -> mock-electroco, mock-aquaco, mock-topupnet (health check /health)
-  -> api (waits for all healthy, runs `alembic upgrade head`, starts Uvicorn)
+  -> api (waits for all healthy, runs `alembic upgrade head`, starts Uvicorn
+     with 4 workers)
   -> worker-notifications, worker-reconciliation (wait for api healthy, then
      read `event_outbox` and call the module handlers)
 

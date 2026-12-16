@@ -20,8 +20,8 @@ variables change.
 1. `cp .env.example .env` and set strong local values for `POSTGRES_PASSWORD`,
    `PAYLINK_ADMIN_TOKEN`, `ELECTROCO_V2_SIGNING_SECRET` and `DATABASE_URL`.
 2. `docker compose up --build -d`
-3. The `api` container runs `alembic upgrade head` before Uvicorn starts.
-   Compose waits for `db` and the three mock billers to be healthy.
+3. The `api` container runs `alembic upgrade head`, then starts Uvicorn with
+   4 workers. Compose waits for `db` and the three mock billers to be healthy.
 
 ## Health check
 

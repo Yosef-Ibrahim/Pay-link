@@ -20,8 +20,9 @@ docker compose up --build -d
 Change the local passwords in `.env` before you share a machine. Compose starts
 PostgreSQL, the API, three mock billers (ElectroCo, AquaCo, TopUpNet) and two
 event workers (`worker-notifications`, `worker-reconciliation`). The API
-container applies the Alembic migrations before it starts. The workers read
-the `event_outbox` table after the API is healthy.
+container applies the Alembic migrations before it starts, then runs four
+Uvicorn workers. The workers read the `event_outbox` table after the API is
+healthy.
 
 - API health: <http://localhost:8000/health> -> `{"status":"ok"}`
 - API and database readiness: <http://localhost:8000/ready> -> `{"status":"ready","database":"ok"}`
