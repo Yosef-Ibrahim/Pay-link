@@ -160,7 +160,7 @@ def change_block_status(
 def open_wallet(
     request: WalletCreate, session: Session = Depends(get_db_session)
 ) -> WalletResponse:
-    owner_type = "customer" if request.owner_type == "customer" else "agent"
+    owner_type = request.owner_type
     owner = (
         session.get(CustomerRecord, request.owner_id)
         if owner_type == "customer"

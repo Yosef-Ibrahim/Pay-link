@@ -23,7 +23,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import paylink.models  # noqa: F401  (registers every table)
 from paylink.audit import record_audit
-from paylink.config import Config
+from paylink.config import Config, get_config
+from paylink.database import SessionLocal
 from paylink.events import EventBus, PaymentUnknown, event_from_payload
 from paylink.modules.notifications.senders import LoggingSender
 from paylink.modules.notifications.service import NotificationSender, NotificationService
@@ -156,9 +157,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("consumer", choices=CONSUMERS)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-
-    from paylink.config import get_config
-    from paylink.database import SessionLocal
 
     config = get_config()
     handler = build_handler(args.consumer, config)

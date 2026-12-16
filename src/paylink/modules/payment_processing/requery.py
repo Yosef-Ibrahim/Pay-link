@@ -23,7 +23,7 @@ from paylink.modules.payment_processing.states import PaymentState
 
 logger = logging.getLogger(__name__)
 
-UNKNOWN_RESULT = "unknown"
+UNKNOWN_RESULT = PaymentOutcome.UNKNOWN.value
 QUERY_PREFIX = "query_"
 
 
