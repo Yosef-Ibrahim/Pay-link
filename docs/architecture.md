@@ -8,10 +8,11 @@ set of module packages under `src/paylink/modules/`. Each module owns its
 domain rules, its tables and its HTTP routes. Modules interact through public
 service classes or domain events, not by editing another module's internals.
 
-Phase 2 implements every module in the table below. The schema has 16 tables
-in three Alembic migrations (`0001_phase1_baseline`, `0002_phase2_schema`,
-`0003_payment_flow`). Docker Compose starts the API, PostgreSQL and three mock
-billers (ElectroCo, AquaCo, TopUpNet).
+Phase 2 implements every module in the table below. The schema has 19 tables
+in four Alembic migrations (`0001_phase1_baseline`, `0002_phase2_schema`,
+`0003_payment_flow`, `0004_event_bus`). Docker Compose starts the API,
+PostgreSQL, three mock billers (ElectroCo, AquaCo, TopUpNet) and two event
+workers (`worker-notifications`, `worker-reconciliation`).
 
 The choice of this style, and the alternatives, are in
 [`docs/adr/0004-architecture-style.md`](adr/0004-architecture-style.md).
@@ -31,7 +32,7 @@ Outbound adapters -> Domain/application contracts (they implement them)
 | Inbound adapters | FastAPI routers in each module's `api.py`, the callback endpoint, and `paylink/main.py` |
 | Application layer | `service.py` files, `payment_processing/settlement.py`, `requery.py`, `fees_commissions/engine.py`, `biller_integration/factory.py` and `registry.py` |
 | Domain rules | `payment_processing/states.py` and `fraud.py`, `fees_commissions/rules.py`, `payment_processing/idempotency.py`, `paylink/money.py`, `paylink/events.py` |
-| Outbound adapters | `biller_integration/adapters.py` and `mocks/`, `notifications/senders.py` (`LoggingSender`), SQLAlchemy models and Alembic migrations |
+| Outbound adapters | `biller_integration/adapters.py` and `mocks/`, `notifications/senders.py` (`LoggingSender`), `outbox.py` (outbox bus and DB models), SQLAlchemy models and Alembic migrations |
 | Composition root | `paylink/main.py` includes the routers; `paylink/deps.py` builds the runtime once; `paylink/runtime.py` builds adapters and senders from `/config` |
 
 Practical notes on the as-built code:
@@ -44,8 +45,10 @@ Practical notes on the as-built code:
 - The modules use a SQLAlchemy `Session` directly in their service classes.
   There is no separate repository class for every port. The module boundary
   and the service contract are the abstraction boundary.
-- `payment_processing/api.py::_payment_service()` creates one `EventBus` per
-  request and registers `NotificationService` on it. The bus is in-process.
+- `payment_processing/api.py::_payment_service()` injects
+  `OutboxPublisher(session)`. Payment events are written to `event_outbox` in
+  the same transaction as the payment state and ledger change. Two worker
+  containers deliver them to Notifications and Reconciliation.
 
 ## Module ownership and contracts
 
@@ -56,9 +59,9 @@ Practical notes on the as-built code:
 | Biller Catalog | `modules/biller_catalog/` | `billers`, `biller_services`, `required_inputs` | `BillerCatalog`; public and admin routes | Implemented |
 | Biller Integration | `modules/biller_integration/` | none | `BillerAdapter` protocol, `BillerAdapterFactory`, registry, ElectroCo (v1 and v2), AquaCo and TopUpNet adapters, three mock servers | Implemented |
 | Payment Processing | `modules/payment_processing/` | `payments`, `payment_attempts`, `idempotency_records` | `PaymentService`, `OutcomeApplier`, payment/inquiry/callback/refund routes | Implemented |
-| Notifications | `modules/notifications/` | `notifications` | `NotificationService` (event subscriber), `NotificationSender` | Implemented; local `LoggingSender` for SMS and push |
-| Reconciliation | `modules/reconciliation/` | `settlement_runs`, `reconciliation_items` | `ReconciliationService`; admin routes | Implemented; triggered by an admin request |
-| Shared | `paylink/audit.py`, `events.py`, `money.py`, `config.py`, `database.py`, `runtime.py`, `auth.py`, `deps.py` | `audit_records` | Audit writer, event bus, money helpers, config loader, DB session, auth guard | Implemented |
+| Notifications | `modules/notifications/` | `notifications` | `NotificationService`, `NotificationSender`; consumed by `worker-notifications` | Implemented; local `LoggingSender` for SMS and push |
+| Reconciliation | `modules/reconciliation/` | `settlement_runs`, `reconciliation_items`, `reconciliation_watches` | `ReconciliationService`; admin routes; consumed by `worker-reconciliation` | Implemented; settlement file via admin route, `Unknown` watches via the event bus |
+| Shared | `paylink/audit.py`, `events.py`, `outbox.py`, `worker.py`, `money.py`, `config.py`, `database.py`, `runtime.py`, `auth.py`, `deps.py` | `audit_records`, `event_outbox`, `event_deliveries` | Audit writer, in-process bus, outbox bus and workers, money helpers, config loader, DB session, auth guard | Implemented |
 
 ## How modules communicate
 
@@ -67,20 +70,29 @@ Practical notes on the as-built code:
   commission, and `BillerAdapterFactory` for the biller adapter.
   Reconciliation uses `OutcomeApplier` and `WalletService` when a settlement
   file resolves an `Unknown` payment.
-- **Domain events (Observer).** After the ledger change is committed,
-  Payment Processing publishes `PaymentCompleted`, `PaymentFailed` or
-  `PaymentUnknown` on `paylink.events.EventBus`. `NotificationService`
-  subscribes to these three events. It renders a template from
-  `/config/notifications.yaml`, sends on each configured channel, retries
-  `max_retries` times and marks the row `undelivered` if every attempt fails.
-  A failed subscriber never stops the payment: `EventBus.publish()` logs the
-  error and returns the failures.
-- **Current limit.** The event bus is in-process and built for each request.
-  `docker-compose.yml` has no broker container, and Notifications and
-  Reconciliation are not separate services. The options and the planned
-  evolution are in
-  [`docs/adr/0005-module-communication.md`](adr/0005-module-communication.md).
-  Moving to a broker-backed consumer in Compose is still open work.
+- **Domain events (Observer) through the outbox.** Payment Processing and
+  Reconciliation publish `PaymentCompleted`, `PaymentFailed` or
+  `PaymentUnknown` through `paylink.outbox.OutboxPublisher`. The publisher
+  writes one `event_outbox` row in the same transaction as the payment state
+  and ledger change. `paylink.worker` runs two consumers in separate Compose
+  containers:
+  - `worker-notifications` reads each new event, renders the template from
+    `/config/notifications.yaml`, sends on each channel, retries
+    `max_retries` times and marks the row `undelivered` if every attempt
+    fails. A repeated event with the same payment and body is skipped.
+  - `worker-reconciliation` reads `PaymentUnknown` events and creates one
+    `reconciliation_watches` row (`waiting`) with an audit entry. The next
+    settlement run that lists the payment clears the watch.
+- **Delivery rules.** Each consumer has one `event_deliveries` row per event,
+  written in the same transaction as its work. On PostgreSQL the worker
+  claims rows with `FOR UPDATE SKIP LOCKED`. A failing handler is logged, the
+  transaction rolls back, and the event stays pending for the next poll. Poll
+  interval and batch size are in `/config/events.yaml`.
+- **In-process bus.** `paylink.events.EventBus` is still the fast path for
+  unit tests (`NotificationService.register()`). The API and the Compose
+  workers use the outbox. A failed subscriber never stops the payment:
+  `EventBus.publish()` logs the error and returns the failures. Decision and
+  alternatives: [`docs/adr/0005-module-communication.md`](adr/0005-module-communication.md).
 
 ## Payment flow (as built)
 
@@ -109,8 +121,10 @@ Practical notes on the as-built code:
    rows. A `Failed` or `Refunded` payment that the file lists as paid is
    flagged for support and not changed. An `Unknown` payment is resolved from
    the file.
-5. Notifications write one `notifications` row per channel. Local SMS and push
-   are written to the log through `LoggingSender`.
+5. `worker-notifications` consumes the event and writes one `notifications`
+   row per channel. Local SMS and push are written to the log through
+   `LoggingSender`. `worker-reconciliation` creates a watch row for an
+   `Unknown` payment.
 
 ## Data ownership
 
@@ -129,7 +143,7 @@ Practical notes on the as-built code:
   [`docs/adr/0006-data-ownership.md`](adr/0006-data-ownership.md).
 - The conceptual schema is in
   [`docs/design/database-er.mmd`](design/database-er.mmd). The current
-  migration head is `0003_payment_flow` (16 tables).
+  migration head is `0004_event_bus` (19 tables).
 
 ## Current runtime and deployment
 
@@ -138,6 +152,8 @@ docker compose up --build -d
   -> db (PostgreSQL 16, health check)
   -> mock-electroco, mock-aquaco, mock-topupnet (health check /health)
   -> api (waits for all healthy, runs `alembic upgrade head`, starts Uvicorn)
+  -> worker-notifications, worker-reconciliation (wait for api healthy, then
+     read `event_outbox` and call the module handlers)
 
 GET /health  -> process is alive, no database call
 GET /ready   -> SELECT 1 against PostgreSQL; 503 when the database is down
@@ -157,9 +173,10 @@ check is not in the workflow yet. Hosted runs need a push to GitHub.
 ## Quality and verification approach
 
 - Unit and API tests use SQLite; PostgreSQL tests are in `tests/integration/`.
-- Current local results (16 December 2026): 99 unit tests pass, package
-  coverage 88.97% (gate 70%), domain-scoped coverage 90%, 10 hard-case tests
-  pass. Details and gaps are in
+- Current local results (16 December 2026, after the event-bus addition):
+  104 unit tests pass, package coverage 88.10% (gate 70%), 10 hard-case tests
+  pass. Earlier domain-scoped coverage was 90%; see
+  [`docs/non-functional-requirements.md`](non-functional-requirements.md). Details and gaps are in
   [`docs/non-functional-requirements.md`](non-functional-requirements.md).
 - The Compose stack was started and checked end to end on
   `http://127.0.0.1:8000` with a payment through the ElectroCo mock: wallet

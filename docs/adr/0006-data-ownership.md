@@ -5,7 +5,7 @@
 
 ## Context
 
-PayLink has 16 tables in PostgreSQL: customers, agents, wallets, ledger
+PayLink has 19 tables in PostgreSQL: customers, agents, wallets, ledger
 entries, refund requests, billers, biller services, required inputs, payments,
 payment attempts, idempotency records, fee rules, notifications, settlement
 runs, reconciliation items and audit records. Four people work in parallel.
@@ -25,7 +25,8 @@ another module's data.
 Use option A.
 
 - PostgreSQL 16 is the only database. Alembic owns the schema with migrations
-  `0001_phase1_baseline`, `0002_phase2_schema` and `0003_payment_flow`.
+  `0001_phase1_baseline`, `0002_phase2_schema`, `0003_payment_flow` and
+  `0004_event_bus` (outbox, delivery markers, reconciliation watches).
 - Table ownership:
   - Accounts and Wallet: `customers`, `agents`, `wallets`, `ledger_entries`,
     `refund_requests`.

@@ -18,9 +18,9 @@ has not been executed yet (no push).
 | **NFR-1** | Correctness | Zero duplicate charges and zero negative wallet balances in duplicate-request and concurrent-payment scenarios | 1 duplicate case: 2 requests with the same key gave 1 payment, 1 biller call and 1 charge. 1 concurrency case: 2 parallel holds of 60.00 on a 100.00 wallet gave 1 hold and 1 rejection; held 60.00, available 40.00. Duplicate charges: 0. Negative balance: 0. Minimum available balance seen: 40.00 EGP. | **Measured: pass** (unit tests) |
 | **NFR-2** | Performance | Sustain 100 payments per second for 60 seconds against the mock billers | Not measured. No load-test script or run exists in the repository. Offered/processed counts, latency and completion rate are not yet recorded. | **Not measured** |
 | **NFR-3** | Resilience | An outage at one biller does not prevent payments to a healthy second biller | Not measured. No test stops one mock biller and pays through another. Code structure isolates billers (one adapter per biller key; a biller error maps to that payment's outcome), but there is no test number for this scenario. | **Not measured** |
-| **NFR-4** | Modifiability | Adding a biller changes only Biller Integration and configuration; existing payment behavior remains unchanged | Hard case 8 adds a new GasCo biller with one adapter class and one config entry (plus its registry line inside Biller Integration). Payment, wallet and fee code did not change. ElectroCo v2 changed 6 files: `biller_integration/adapters.py`, `biller_integration/mocks/electroco.py`, `biller_integration/registry.py`, `config/billers.yaml`, `docker-compose.yml`, `tests/test_biller_mocks.py`. No changed file in payment, wallet, fee or notification modules. Regression: 99 tests pass. | **Measured: pass** (unit tests and changed-file list) |
+| **NFR-4** | Modifiability | Adding a biller changes only Biller Integration and configuration; existing payment behavior remains unchanged | Hard case 8 adds a new GasCo biller with one adapter class and one config entry (plus its registry line inside Biller Integration). Payment, wallet and fee code did not change. ElectroCo v2 changed 6 files: `biller_integration/adapters.py`, `biller_integration/mocks/electroco.py`, `biller_integration/registry.py`, `config/billers.yaml`, `docker-compose.yml`, `tests/test_biller_mocks.py`. No changed file in payment, wallet, fee or notification modules. Regression: 104 tests pass (re-run after the event-bus change). | **Measured: pass** (unit tests and changed-file list) |
 | **NFR-5** | Auditability | 100% of money movements have an audit record with who, when and why | A scripted wallet run made 7 ledger movements: top-up, hold, capture, hold, release, refund and agent commission. Audit rows for those wallets: 7. Missing audit rows: 0 of 7. Every row has an actor, a reason and a time. Unit tests also check the top-up audit row and the payment history audit list. | **Measured: pass** (7 of 7 movements) |
-| **NFR-6** | Testability | At least 70% line coverage on domain logic, measured in CI | Local run: 99 unit tests pass. Total package coverage 88.97% (2167 statements, 239 missed) against the CI gate of 70%. Domain-scoped coverage (services, rules, engine, state machine, fraud chain, idempotency, re-query, settlement, event bus, audit, money, adapter contracts and adapters): 90% (1175 statements, 115 missed). | **Measured: pass** (local run; hosted CI not run) |
+| **NFR-6** | Testability | At least 70% line coverage on domain logic, measured in CI | Local run after the event-bus change: 104 unit tests pass. Total package coverage 88.10% (2345 statements, 279 missed) against the CI gate of 70%. Domain-scoped coverage (services, rules, engine, state machine, fraud chain, idempotency, re-query, settlement, event bus, outbox, worker, audit, money, adapter contracts and adapters): 89% (1362 statements, 155 missed). | **Measured: pass** (local run; hosted CI not run) |
 
 ## Evidence per requirement
 
@@ -76,7 +76,7 @@ complete. This is open work.
   `config/billers.yaml`, `docker-compose.yml`, `tests/test_biller_mocks.py`.
   Tests: `test_electroco_v2_signing_and_piaster_conversion`,
   `test_electroco_v2_rejects_missing_signing_secret`.
-- Regression result for both changes: the full local suite of 99 tests
+- Regression result for both changes: the full local suite of 104 tests
   passes.
 
 ### NFR-5 — Auditability
@@ -102,12 +102,13 @@ hold, capture and completion on a real PostgreSQL database.
 ### NFR-6 — Testability
 
 - Local command: `pytest tests --ignore=tests/integration --cov=paylink --cov-fail-under=70 --cov-report=term`
-  -> `99 passed`, `Total coverage: 88.97%`, gate 70% reached.
+  -> `104 passed`, `Total coverage: 88.10%`, gate 70% reached.
 - Hard-case run: `pytest tests -k hard_case_ --ignore=tests/integration -v`
   -> `10 passed` (8 hard cases, with extra supporting tests matching the
   `hard_case` name filter).
 - Domain-scoped coverage was measured with `coverage report --include=...`
-  over the service, rule and event files: 1175 statements, 115 missed, 90%.
+  over the service, rule, event and worker files: 1362 statements, 155 missed,
+  89%.
 - The same coverage gate is in the `unit-tests` job of
   `.github/workflows/ci.yml`. Hosted CI has not run yet.
 

@@ -18,8 +18,10 @@ docker compose up --build -d
 ```
 
 Change the local passwords in `.env` before you share a machine. Compose starts
-PostgreSQL, the API and three mock billers (ElectroCo, AquaCo, TopUpNet). The
-API container applies the Alembic migrations before it starts.
+PostgreSQL, the API, three mock billers (ElectroCo, AquaCo, TopUpNet) and two
+event workers (`worker-notifications`, `worker-reconciliation`). The API
+container applies the Alembic migrations before it starts. The workers read
+the `event_outbox` table after the API is healthy.
 
 - API health: <http://localhost:8000/health> -> `{"status":"ok"}`
 - API and database readiness: <http://localhost:8000/ready> -> `{"status":"ready","database":"ok"}`
@@ -30,7 +32,9 @@ want to delete the local database.
 
 Run without Docker: create a PostgreSQL database, set `DATABASE_URL`, then
 `pip install -r requirements-dev.txt`, `alembic upgrade head`,
-`uvicorn paylink.main:app --app-dir src --reload`.
+`uvicorn paylink.main:app --app-dir src --reload`. Start the event workers in two
+more terminals: `PYTHONPATH=src python -m paylink.worker notifications` and
+`PYTHONPATH=src python -m paylink.worker reconciliation`.
 
 ## Configuration
 
@@ -45,6 +49,7 @@ Every number lives in `/config` as YAML. Nothing is written in code.
 | `config/notifications.yaml` | channels, retry count, message templates |
 | `config/billers.yaml` | one entry per biller: adapter kind, base URL env name, ElectroCo version |
 | `config/reconciliation.yaml` | paid and failed status words in settlement files |
+| `config/events.yaml` | event worker poll interval and batch size |
 
 `paylink/config.py` loads the folder and fails at startup if a value is missing.
 
@@ -58,7 +63,7 @@ One folder per module; modules talk through interfaces and events only.
 | P2 Biller Catalog + Integration | `src/paylink/modules/biller_catalog`, `biller_integration` | Adapter + Factory |
 | P3 Payment Processing + Fraud | `src/paylink/modules/payment_processing` | State + Chain of Responsibility |
 | P4 Notifications + Reconciliation | `src/paylink/modules/notifications`, `reconciliation` | Observer + event bus |
-| Shared | `src/paylink/config.py`, `events.py`, `audit.py`, `runtime.py`, `auth.py` | — |
+| Shared | `src/paylink/config.py`, `events.py`, `outbox.py`, `worker.py`, `audit.py`, `runtime.py`, `auth.py` | — |
 
 Hard case tests: `tests/test_payment_flow.py` (1, 2, 3, 6), `tests/test_wallet.py`
 (4), `tests/test_notifications.py` (5), `tests/test_reconciliation.py` (7),
@@ -97,7 +102,7 @@ Unit tests use SQLite and need no server. The PostgreSQL integration tests in
 - `docs/adr/0002-idempotency-409.md` — same key with different data returns 409
 - `docs/adr/0003-hold-before-biller-call.md` — hold before the biller call
 - `docs/adr/0004-architecture-style.md` — hexagonal modular monolith
-- `docs/adr/0005-module-communication.md` — service layer + in-process event bus
+- `docs/adr/0005-module-communication.md` — service layer + outbox event bus with worker consumers
 - `docs/adr/0006-data-ownership.md` — one database, one owner per table
 - `docs/patterns.md` — five patterns: problem, code before, AI prompt and critique, final code, folder, map
 - `docs/non-functional-requirements.md` — measured NFR results

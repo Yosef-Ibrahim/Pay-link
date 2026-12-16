@@ -42,11 +42,12 @@ replace the in-process subscriber without changing Payment Processing.
 - A payment, its ledger entries, the payment state and the idempotency record
   commit in one database transaction.
 - A new biller touches only `biller_integration/` and `/config` (hard case 8).
-- One Compose project starts the whole system: API, PostgreSQL and three mock
-  billers.
-- The event bus is in-process today (see ADR 0005). Notifications and
-  Reconciliation still run inside the API process, and no broker container
-  is in `docker-compose.yml` yet. The brief's event-driven evolution in
-  Compose remains open work.
+- One Compose project starts the whole system: API, PostgreSQL, three mock
+  billers and two event workers (`worker-notifications`,
+  `worker-reconciliation`).
+- The event bus is a PostgreSQL transactional outbox with worker consumers
+  (see ADR 0005). The monolith keeps the core money flow in one transaction,
+  while Notifications and Reconciliation run as separate event-driven
+  processes in Compose.
 - The modular monolith has one failure domain: an API process restart stops
   admin requests, callbacks and notifications until the container is back.

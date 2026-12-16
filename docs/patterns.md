@@ -13,7 +13,7 @@ code, the test evidence and the folder.
 | 2. Adapter + Factory | ElectroCo, AquaCo and TopUpNet use different protocols; payment code must not know them | `src/paylink/modules/biller_integration/` | `contracts.py`, `adapters.py`, `factory.py`, `registry.py`, `config/billers.yaml` | `tests/test_biller_integration.py`, `tests/test_hard_case_8.py` |
 | 3. State | Payment lifecycle must allow only the transitions in the brief | `src/paylink/modules/payment_processing/` | `states.py`, `settlement.py`, `service.py` | `tests/test_payment_state.py::test_no_transition_outside_the_table_is_accepted` |
 | 4. Chain of Responsibility | Four fraud checks run in order and each can reject with its own reason | `src/paylink/modules/payment_processing/` | `fraud.py`, `config/limits.yaml`, `config/fraud.yaml` | `tests/test_fraud_chain.py::test_the_chain_runs_checks_in_order` |
-| 5. Observer + event bus | Notifications must not block or fail a payment | `src/paylink/events.py`, `src/paylink/modules/notifications/`, `src/paylink/modules/payment_processing/` | `events.py`, `notifications/service.py`, `settlement.py` | `tests/test_notifications.py::test_hard_case_5_sms_down_never_stops_the_payment` |
+| 5. Observer + event bus | Notifications must not block or fail a payment | `src/paylink/events.py`, `src/paylink/outbox.py`, `src/paylink/worker.py`, `src/paylink/modules/notifications/`, `src/paylink/modules/payment_processing/` | `events.py`, `outbox.py`, `worker.py`, `notifications/service.py`, `settlement.py` | `tests/test_notifications.py::test_hard_case_5_sms_down_never_stops_the_payment`, `tests/test_event_bus.py` |
 
 ## 1. Strategy — fee rules
 
@@ -253,7 +253,7 @@ Each check reads its limits from `/config`. A velocity rejection carries
 
 ## 5. Observer + event bus — notifications
 
-**Folder:** `src/paylink/events.py`, `src/paylink/modules/notifications/service.py`
+**Folder:** `src/paylink/events.py`, `src/paylink/outbox.py`, `src/paylink/worker.py`, `src/paylink/modules/notifications/service.py`
 
 **Problem.** The payment code must not wait for SMS or push, and a dead SMS
 provider must never stop a payment (hard case 5).
@@ -285,10 +285,13 @@ which broke the payment: the exact failure hard case 5 forbids. We changed
 `publish()` to log and return failures. The answer also used a sleep between
 retries inside the request path, so the payment waited on the SMS provider.
 We kept the retry count from config and removed the sleep; local delivery is
-synchronous, so the test can check the row at once. Known limit: the bus is
-in-process and per request, so a crash loses an unsent notification. Moving
-Notifications and Reconciliation to a broker consumer in Compose is the next
-step recorded in ADR 0005.
+synchronous, so the test can check the row at once. For Phase 2 the production
+path moved to a PostgreSQL transactional outbox: `OutboxPublisher` writes the
+event in the payment transaction, and `worker-notifications` and
+`worker-reconciliation` consume it in separate Compose containers. The
+in-process `EventBus` stays as the unit-test path and for `register()`. Known
+limit: delivery is at-least-once and polling adds up to one poll interval;
+ADR 0005 records the decision and the trade-offs.
 
 **Final code:**
 
