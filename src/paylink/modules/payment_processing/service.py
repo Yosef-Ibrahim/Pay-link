@@ -208,26 +208,28 @@ class PaymentService:
         payment.state = next_state(PaymentState(payment.state), PaymentEvent.SENT_TO_BILLER)
         self._session.commit()
 
-        adapter = self._adapters.create(payment.biller_key)
-        try:
-            result = await adapter.pay(
-                PaymentRequest(
-                    payment_reference=payment.reference,
-                    service_key=payment.biller_key,
-                    amount=payment.amount,
-                    customer_inputs=dict(new.customer_inputs),
-                )
-            )
-        except BillerIntegrationError:
-            logger.exception("Biller call failed for %s", payment.reference)
-            result = PaymentResult(
-                PaymentOutcome.UNKNOWN, None, "Biller response could not be read"
-            )
-
+        result = await self._call_biller(payment, new.customer_inputs)
         self._record_attempt(payment, result.outcome.value, self._clock())
         self._outcomes.apply(payment, result)
         self._session.commit()
         return self.view(payment, result.reason)
+
+    async def _call_biller(
+        self, payment: PaymentRecord, customer_inputs: Mapping[str, str]
+    ) -> PaymentResult:
+        adapter = self._adapters.create(payment.biller_key)
+        try:
+            return await adapter.pay(
+                PaymentRequest(
+                    payment_reference=payment.reference,
+                    service_key=payment.biller_key,
+                    amount=payment.amount,
+                    customer_inputs=dict(customer_inputs),
+                )
+            )
+        except BillerIntegrationError:
+            logger.exception("Biller call failed for %s", payment.reference)
+            return PaymentResult(PaymentOutcome.UNKNOWN, None, "Biller response could not be read")
 
     def handle_callback(
         self,
