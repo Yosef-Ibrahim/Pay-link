@@ -8,19 +8,20 @@ python -m pytest tests --ignore=tests/integration --cov=paylink --cov-fail-under
 python -m pytest tests -k hard_case_ --ignore=tests/integration -v
 ```
 
-The Compose stack (API + PostgreSQL + three mock billers) was also started
-and checked end to end on `http://127.0.0.1:8000` in this repository, and one
-payment through the ElectroCo mock was verified. The hosted GitHub Actions run
-has not been executed yet (no push).
+The Compose stack (API + PostgreSQL + three mock billers + two event workers)
+was also started and checked end to end on `http://127.0.0.1:8000` in this
+repository. NFR-2 and NFR-3 were measured against this running Compose stack
+on 16 December 2026. The hosted GitHub Actions run has not been executed yet
+(no push).
 
 | ID | Quality | Measurable target | Result | Status |
 |---|---|---|---|---|
 | **NFR-1** | Correctness | Zero duplicate charges and zero negative wallet balances in duplicate-request and concurrent-payment scenarios | 1 duplicate case: 2 requests with the same key gave 1 payment, 1 biller call and 1 charge. 1 concurrency case: 2 parallel holds of 60.00 on a 100.00 wallet gave 1 hold and 1 rejection; held 60.00, available 40.00. Duplicate charges: 0. Negative balance: 0. Minimum available balance seen: 40.00 EGP. | **Measured: pass** (unit tests) |
-| **NFR-2** | Performance | Sustain 100 payments per second for 60 seconds against the mock billers | Not measured. No load-test script or run exists in the repository. Offered/processed counts, latency and completion rate are not yet recorded. | **Not measured** |
-| **NFR-3** | Resilience | An outage at one biller does not prevent payments to a healthy second biller | Not measured. No test stops one mock biller and pays through another. Code structure isolates billers (one adapter per biller key; a biller error maps to that payment's outcome), but there is no test number for this scenario. | **Not measured** |
-| **NFR-4** | Modifiability | Adding a biller changes only Biller Integration and configuration; existing payment behavior remains unchanged | Hard case 8 adds a new GasCo biller with one adapter class and one config entry (plus its registry line inside Biller Integration). Payment, wallet and fee code did not change. ElectroCo v2 changed 6 files: `biller_integration/adapters.py`, `biller_integration/mocks/electroco.py`, `biller_integration/registry.py`, `config/billers.yaml`, `docker-compose.yml`, `tests/test_biller_mocks.py`. No changed file in payment, wallet, fee or notification modules. Regression: 104 tests pass (re-run after the event-bus change). | **Measured: pass** (unit tests and changed-file list) |
+| **NFR-2** | Performance | Sustain 100 payments per second for 60 seconds against the mock billers | Measured on the Compose stack with 1,200 fresh basic customers (5 payments of 5.00 EGP each) and 6,000 requests offered at 100/s for 60 s (100-worker client pool). All 6,000 returned HTTP 201 and completed: 0 failed. 3,042 completed within the 60 s window. Total run 122.043 s; throughput 49.16 payments/s over the whole run (50.70/s in the 60 s window). Latency: p50 1,578.5 ms, p95 4,908.3 ms, p99 7,038.1 ms, max 15,495.1 ms. A sampled wallet ended at 12.50 EGP with 0.00 held. The 100 payments/s target was not reached on the single API container. | **Measured: target not met** (about 49-51 payments/s, 0 failures) |
+| **NFR-3** | Resilience | An outage at one biller does not prevent payments to a healthy second biller | Stopped `mock-aquaco` and sent one AquaCo payment and five ElectroCo payments. AquaCo payment returned HTTP 201 in state `unknown` in 4.138 s with reason "Biller response could not be read"; its wallet kept 100.00 EGP held (total 500.00, available 400.00). All 5 of 5 ElectroCo payments completed in 0.062-0.068 s; wallet ended at 117.50 EGP, held 0.00. `mock-aquaco` restarted and became healthy. | **Measured: pass** (5 of 5 healthy-biller payments completed) |
+| **NFR-4** | Modifiability | Adding a biller changes only Biller Integration and configuration; existing payment behavior remains unchanged | Hard case 8 adds a new GasCo biller with one adapter class and one config entry (plus its registry line inside Biller Integration). Payment, wallet and fee code did not change. ElectroCo v2 changed 6 files: `biller_integration/adapters.py`, `biller_integration/mocks/electroco.py`, `biller_integration/registry.py`, `config/billers.yaml`, `docker-compose.yml`, `tests/test_biller_mocks.py`. No changed file in payment, wallet, fee or notification modules. Regression: 125 tests pass (final local suite). | **Measured: pass** (unit tests and changed-file list) |
 | **NFR-5** | Auditability | 100% of money movements have an audit record with who, when and why | A scripted wallet run made 7 ledger movements: top-up, hold, capture, hold, release, refund and agent commission. Audit rows for those wallets: 7. Missing audit rows: 0 of 7. Every row has an actor, a reason and a time. Unit tests also check the top-up audit row and the payment history audit list. | **Measured: pass** (7 of 7 movements) |
-| **NFR-6** | Testability | At least 70% line coverage on domain logic, measured in CI | Local run after the event-bus change: 104 unit tests pass. Total package coverage 88.10% (2345 statements, 279 missed) against the CI gate of 70%. Domain-scoped coverage (services, rules, engine, state machine, fraud chain, idempotency, re-query, settlement, event bus, outbox, worker, audit, money, adapter contracts and adapters): 89% (1362 statements, 155 missed). | **Measured: pass** (local run; hosted CI not run) |
+| **NFR-6** | Testability | At least 70% line coverage on domain logic, measured in CI | Local run (final): 125 unit tests pass. Total package coverage 92.73% (2339 statements, 170 missed) against the CI gate of 70%. Domain-scoped coverage (services, rules, engine, state machine, fraud chain, idempotency, re-query, settlement, event bus, outbox, worker, audit, money, adapter contracts and adapters): 94% (1361 statements, 86 missed). | **Measured: pass** (local run; hosted CI not run) |
 
 ## Evidence per requirement
 
@@ -43,21 +44,46 @@ has not been executed yet (no push).
 
 ### NFR-2 — Performance
 
-Target: 100 payments per second for 60 seconds against the mock billers
-(about 6,000 payments), with offered/processed counts, latency and completion
-rate. This is not implemented and not measured. A load test needs a
-repeatable script (concurrent clients, separate wallets or top-up fixtures,
-mock billers, outcome and latency output). Do not claim this target until it
-runs.
+Target: 100 payments per second for 60 seconds against the mock billers.
+Measured on 16 December 2026 against the running Compose stack (api, db,
+mock-electroco and workers) on the local Windows machine:
+
+- Setup: 1,200 new basic customers with 50.00 EGP wallets. Each customer
+  makes 5 payments of 5.00 EGP (fee 2.50 EGP) to stay inside the velocity
+  rule (5 payments per 60 s) and the daily limit (5,000 EGP).
+- Load: 6,000 requests offered at 100 per second for 60 seconds from a
+  100-worker Python `httpx` client pool. Every request has a unique
+  idempotency key and uses an active ElectroCo service.
+- Offered: 6,000. Returned: 6,000. Completed (HTTP 201, state `completed`):
+  6,000. Failed: 0. Completed inside the 60 s window: 3,042.
+- Total run time: 122.043 s. Throughput: 49.16 payments/s over the whole
+  run; 50.70 payments/s inside the 60 s window.
+- Latency: p50 1,578.5 ms, p95 4,908.3 ms, p99 7,038.1 ms, max
+  15,495.1 ms.
+- Spot check of the first load wallet: total 12.50 EGP, held 0.00,
+  available 12.50 (50.00 minus 5 x 7.50).
+
+Result: the target of 100 payments/s sustained for 60 s was not met with the
+single API container. The measured sustained throughput is about 50 payments
+per second with zero failures. No tuning was applied for this measurement.
 
 ### NFR-3 — Resilience
 
-Target: with one mock biller unavailable, payments to a healthy second biller
-still complete. No such test exists yet. A plan: stop `mock-aquaco` (or point
-its URL at a closed port), send one payment to AquaCo and one to ElectroCo,
-and report both outcomes. The AquaCo payment should become `Unknown` (timeout)
-or an error outcome for that payment only; the ElectroCo payment should
-complete. This is open work.
+Scenario on 16 December 2026: stop `mock-aquaco`, then pay one AquaCo bill
+(100.00 EGP, fee 0.00 under the December promotion) and five ElectroCo bills
+(350.00 EGP then four at 5.00 EGP) through the API.
+
+- AquaCo payment: HTTP 201, state `unknown`, reason "Biller response could
+  not be read", elapsed 4.138 s. Wallet: total 500.00, held 100.00,
+  available 400.00. The hold stayed in place because the biller did not
+  answer.
+- ElectroCo payments while AquaCo was down: 5 of 5 completed (HTTP 201,
+  state `completed`), elapsed 0.062-0.068 s each. Wallet ended at 117.50 EGP,
+  held 0.00.
+- `mock-aquaco` restarted and its container became healthy again.
+
+Result: the outage stayed on the AquaCo payment and did not stop payments to
+ElectroCo.
 
 ### NFR-4 — Modifiability
 
@@ -76,7 +102,7 @@ complete. This is open work.
   `config/billers.yaml`, `docker-compose.yml`, `tests/test_biller_mocks.py`.
   Tests: `test_electroco_v2_signing_and_piaster_conversion`,
   `test_electroco_v2_rejects_missing_signing_secret`.
-- Regression result for both changes: the full local suite of 104 tests
+- Regression result for both changes: the full local suite of 125 tests
   passes.
 
 ### NFR-5 — Auditability
@@ -102,20 +128,21 @@ hold, capture and completion on a real PostgreSQL database.
 ### NFR-6 — Testability
 
 - Local command: `pytest tests --ignore=tests/integration --cov=paylink --cov-fail-under=70 --cov-report=term`
-  -> `104 passed`, `Total coverage: 88.10%`, gate 70% reached.
+  -> `125 passed`, `Total coverage: 92.73%`, gate 70% reached.
 - Hard-case run: `pytest tests -k hard_case_ --ignore=tests/integration -v`
   -> `10 passed` (8 hard cases, with extra supporting tests matching the
   `hard_case` name filter).
 - Domain-scoped coverage was measured with `coverage report --include=...`
-  over the service, rule, event and worker files: 1362 statements, 155 missed,
-  89%.
+  over the service, rule, event and worker files: 1361 statements, 86 missed,
+  94%.
 - The same coverage gate is in the `unit-tests` job of
   `.github/workflows/ci.yml`. Hosted CI has not run yet.
 
 ## Open items
 
-1. NFR-2: build and run the load test (100 payments/s for 60 s) and record
-   the real numbers.
-2. NFR-3: add and run the one-biller-outage scenario.
-3. Run the GitHub Actions workflow on a push and record the hosted coverage
+1. NFR-2 target of 100 payments/s was not met on the single API container
+   (measured about 50 payments/s, 0 failures). The next step is to run
+   several API workers or tune the connection pool, then repeat the same
+   load test.
+2. Run the GitHub Actions workflow on a push and record the hosted coverage
    and test results.
