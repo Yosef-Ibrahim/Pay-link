@@ -56,7 +56,7 @@ def _run_payment(
     config: Config,
     result: PaymentResult,
     senders: dict[str, RecordingSender],
-) -> tuple[PaymentRecord, EventBus]:
+) -> PaymentRecord:
     customer = CustomerRecord(verification_level="basic", status="active")
     session.add(customer)
     session.flush()
@@ -94,15 +94,13 @@ def _run_payment(
             )
         )
     )
-    return session.query(PaymentRecord).one(), bus
+    return session.query(PaymentRecord).one()
 
 
 def test_completed_payment_queues_sms_and_push(session: Session, config: Config) -> None:
     senders = {"sms": RecordingSender(), "push": RecordingSender()}
 
-    payment, _ = _run_payment(
-        session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders
-    )
+    payment = _run_payment(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders)
 
     notifications = session.scalars(
         select(NotificationRecord).where(NotificationRecord.payment_id == payment.id)
@@ -139,9 +137,7 @@ def test_unknown_payment_tells_the_customer_it_is_being_processed(
 def test_hard_case_5_sms_down_never_stops_the_payment(session: Session, config: Config) -> None:
     senders = {"sms": RecordingSender(fail_times=99), "push": RecordingSender()}
 
-    payment, _ = _run_payment(
-        session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders
-    )
+    payment = _run_payment(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders)
 
     assert PaymentState(payment.state) is PaymentState.COMPLETED
     sms = session.scalar(
@@ -166,9 +162,7 @@ def test_hard_case_5_sms_down_never_stops_the_payment(session: Session, config: 
 def test_a_transient_failure_is_retried_and_delivered(session: Session, config: Config) -> None:
     senders = {"sms": RecordingSender(fail_times=2), "push": RecordingSender()}
 
-    payment, _ = _run_payment(
-        session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders
-    )
+    payment = _run_payment(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders)
 
     sms = session.scalar(
         select(NotificationRecord).where(
@@ -196,9 +190,7 @@ def test_templates_and_retry_count_come_from_config(session: Session, config: Co
     custom = Config(values)
     senders = {"sms": RecordingSender(fail_times=99)}
 
-    payment, _ = _run_payment(
-        session, custom, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders
-    )
+    payment = _run_payment(session, custom, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders)
 
     sms = session.scalar(
         select(NotificationRecord).where(NotificationRecord.payment_id == payment.id)

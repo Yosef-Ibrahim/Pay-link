@@ -2,6 +2,7 @@ import asyncio
 from decimal import Decimal
 
 import httpx
+import pytest
 
 from paylink.modules.biller_integration.adapters import (
     AquaCoAdapter,
@@ -83,12 +84,8 @@ def test_electroco_v2_signing_and_piaster_conversion(monkeypatch) -> None:
 def test_electroco_v2_rejects_missing_signing_secret() -> None:
     async def run() -> None:
         async with _client(electroco.app) as client:
-            try:
+            with pytest.raises(ValueError, match="signing secret"):
                 ElectroCoAdapter("http://mock-biller", client, api_version="v2")
-            except ValueError as error:
-                assert "signing secret" in str(error)
-            else:
-                raise AssertionError("ElectroCo v2 must require a signing secret")
 
     asyncio.run(run())
 

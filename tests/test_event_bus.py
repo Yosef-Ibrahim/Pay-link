@@ -167,7 +167,7 @@ def test_a_failing_handler_leaves_the_event_pending_for_retry(
     _payment_with_outbox(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"))
     attempts = {"count": 0}
 
-    def flaky_handler(db: Session, event: object) -> None:
+    def flaky_handler(db: Session, _event: object) -> None:
         attempts["count"] += 1
         if attempts["count"] == 1:
             raise RuntimeError("temporary failure")

@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 import paylink.models  # noqa: F401  (registers every table)
+from paylink.audit import AuditRecord
 from paylink.database import Base
 from paylink.modules.accounts_wallet.service import (
     InsufficientFunds,
@@ -88,8 +89,6 @@ def test_unknown_wallet_is_reported(session: Session) -> None:
 
 
 def test_money_movement_writes_an_audit_record(session: Session) -> None:
-    from paylink.audit import AuditRecord
-
     service = WalletService(session)
     wallet = service.open_wallet(owner_type="customer", owner_id=uuid4())
     service.top_up(wallet.id, Decimal("50.00"))

@@ -34,9 +34,10 @@ def test_percentage_fee_applies_the_configured_minimum(engine: FeeEngine) -> Non
 
 
 def test_percentage_fee_rounds_half_up_to_two_places(engine: FeeEngine) -> None:
-    quote = engine.quote("topupnet", Decimal("33.33"), at=INSIDE_PROMOTION)
+    # 67.00 * 0.015 = 1.005: half-up gives 1.01, half-even would give 1.00.
+    quote = engine.quote("topupnet", Decimal("67.00"), at=INSIDE_PROMOTION)
 
-    assert quote.service_fee == Decimal("1.00")
+    assert quote.service_fee == Decimal("1.01")
 
 
 def test_tiered_fee_switches_at_the_configured_boundary(engine: FeeEngine) -> None:

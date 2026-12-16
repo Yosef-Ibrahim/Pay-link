@@ -11,15 +11,20 @@ from decimal import Decimal
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy.orm import Session
 
 import paylink.models  # noqa: F401  (registers every table)
-from paylink.config import Config
+from paylink.config import Config, ConfigError
 from paylink.events import EventBus
 from paylink.modules.accounts_wallet.models import CustomerRecord
 from paylink.modules.accounts_wallet.service import WalletService
 from paylink.modules.biller_catalog.models import BillerRecord, BillerServiceRecord
-from paylink.modules.biller_integration.adapters import ElectroCoAdapter
+from paylink.modules.biller_integration.adapters import (
+    AquaCoAdapter,
+    ElectroCoAdapter,
+    TopUpNetAdapter,
+)
 from paylink.modules.biller_integration.contracts import (
     BillerAdapter,
     InquiryRequest,
@@ -120,27 +125,23 @@ def test_hard_case_8_new_biller_needs_only_an_adapter_and_config(
 def test_an_unregistered_adapter_is_rejected_with_a_clear_error(
     config: Config,
 ) -> None:
-    bytes_config = dict(config.values)
-    billers = dict(bytes_config["billers"])
+    values = dict(config.values)
+    billers = dict(values["billers"])
     billers["ghost"] = {
         "name": "Ghost",
         "adapter": "ghost",
         "base_url_env": "GHOST_BASE_URL",
     }
-    bytes_config["billers"] = billers
+    values["billers"] = billers
 
-    try:
-        build_adapters(Config(bytes_config), httpx.AsyncClient())
-    except Exception as error:
-        assert "No adapter class is registered for 'ghost'" in str(error)
-    else:
-        raise AssertionError("An unknown adapter kind must fail at startup")
+    with pytest.raises(ConfigError, match="No adapter class is registered for 'ghost'"):
+        build_adapters(Config(values), httpx.AsyncClient())
 
 
 def test_runtime_builds_one_adapter_per_configured_biller(config: Config) -> None:
     runtime = build_runtime(config)
 
     assert isinstance(runtime.adapters.create("electroco"), ElectroCoAdapter)
-    assert runtime.adapters.create("aquaco").__class__.__name__ == "AquaCoAdapter"
-    assert runtime.adapters.create("topupnet").__class__.__name__ == "TopUpNetAdapter"
+    assert isinstance(runtime.adapters.create("aquaco"), AquaCoAdapter)
+    assert isinstance(runtime.adapters.create("topupnet"), TopUpNetAdapter)
     assert set(runtime.senders) == {"sms", "push"}

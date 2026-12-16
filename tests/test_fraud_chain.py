@@ -70,6 +70,7 @@ def test_a_blocked_account_is_rejected(config: Config) -> None:
 
     assert check.check(_context(account_blocked_until=NOW + timedelta(minutes=1))) is not None
     assert check.check(_context(account_blocked_until=NOW - timedelta(minutes=1))) is None
+    assert check.check(_context(account_status="blocked")) is not None
 
 
 def test_the_chain_returns_the_first_rejection(config: Config) -> None:
@@ -93,7 +94,7 @@ def test_the_chain_runs_checks_in_order() -> None:
         def __init__(self, name: str) -> None:
             self.name = name
 
-        def check(self, context: PaymentContext):
+        def check(self, context: PaymentContext) -> None:
             calls.append(self.name)
             return None
 
