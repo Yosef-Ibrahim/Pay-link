@@ -102,6 +102,42 @@ Recorded on branch `cleanup` at commit `97af271` (16 December 2026):
 | `GET /ready` | `{"status":"ready","database":"ok"}` |
 | Folder tree | recorded before cleanup; must stay identical |
 
+## Cleanup results
+
+Final quality pass on branch `cleanup` (16 December 2026):
+
+| Check | Baseline | After cleanup |
+|---|---|---|
+| Unit tests | 104 passed | 125 passed |
+| Coverage | 88.10% | 92.73% (2339 statements, 170 missed; gate 70%) |
+| Hard-case tests | 10 passed | 10 passed (8 hard cases plus 2 extra matching tests) |
+| Ruff check and format | clean | clean |
+| Folder tree | baseline recorded | identical to baseline |
+| Compose stack | 7 containers, health and ready ok | 7 containers, health and ready ok |
+
+What changed:
+
+- Fixed weak tests: the percentage fee test now checks half-up rounding at
+  1.005 (it only checked the minimum before); `pytest.raises` replaces
+  try/except blocks; notification helper returns only the payment.
+- Added tests inside existing test files for invalid money amounts, customer
+  verification and block routes, wallet route errors, catalog update errors,
+  adapter error mapping, duplicate notification skip, settlement unknown
+  status, agent commission, biller error, requery error, and worker handler
+  setup.
+- Refactors: removed unused `EventBus.subscribers`, `Config.text` and an
+  unused reconciliation logger; restored `BillerCatalog.get` after the
+  reconciliation-route test caught its use; deduplicated the ElectroCo v2
+  result mapping and outcome aliases; extracted the biller call from
+  `PaymentService.create`; moved worker imports to module level; simplified
+  the wallet owner type; used `PaymentOutcome` value for the requery constant.
+- Deleted `plan.md` and `PHASE1_FINAL_AUDIT_REPORT.md`: unreferenced stale
+  planning/audit files superseded by PROGRESS.md and docs/.
+- Suite ran 3 times without variation (125 passed each time).
+- Fresh clone check: `git clone`, `cp .env.example .env`,
+  `docker compose up --build -d` started all 7 containers and `/health` and
+  `/ready` returned ok. Type checker: not configured in the project.
+
 ## Log
 
 - Start: read `prompt.md`, `README.md`, `docs/requirements.md`, brief hard cases, existing Phase 2 code (catalog, adapters, mocks, factory).
