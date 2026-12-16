@@ -24,8 +24,10 @@ from paylink.modules.payment_processing.models import (
 )
 from paylink.modules.reconciliation.models import (
     ReconciliationItemRecord,
+    ReconciliationWatchRecord,
     SettlementRunRecord,
 )
+from paylink.outbox import EventDeliveryRecord, EventOutboxRecord
 
 __all__ = [
     "AgentRecord",
@@ -33,12 +35,15 @@ __all__ = [
     "BillerRecord",
     "BillerServiceRecord",
     "CustomerRecord",
+    "EventDeliveryRecord",
+    "EventOutboxRecord",
     "IdempotencyRecord",
     "LedgerEntryRecord",
     "NotificationRecord",
     "PaymentAttemptRecord",
     "PaymentRecord",
     "ReconciliationItemRecord",
+    "ReconciliationWatchRecord",
     "RefundRequestRecord",
     "RequiredInputRecord",
     "SettlementRunRecord",

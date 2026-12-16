@@ -15,7 +15,6 @@ from paylink.audit import AuditRecord, record_audit
 from paylink.auth import require_admin_token
 from paylink.database import get_db_session
 from paylink.deps import get_runtime
-from paylink.events import EventBus
 from paylink.modules.accounts_wallet.models import RefundRequestRecord
 from paylink.modules.accounts_wallet.service import WalletService
 from paylink.modules.biller_catalog.service import BillerCatalog, CatalogNotFound
@@ -25,7 +24,6 @@ from paylink.modules.biller_integration.contracts import (
 )
 from paylink.modules.biller_integration.errors import BillerIntegrationError
 from paylink.modules.fees_commissions.engine import FeeEngine
-from paylink.modules.notifications.service import NotificationService
 from paylink.modules.payment_processing.idempotency import IdempotencyConflict
 from paylink.modules.payment_processing.models import PaymentAttemptRecord, PaymentRecord
 from paylink.modules.payment_processing.service import (
@@ -39,6 +37,7 @@ from paylink.modules.payment_processing.service import (
 )
 from paylink.modules.payment_processing.states import PaymentState
 from paylink.money import require_positive_money
+from paylink.outbox import OutboxPublisher
 from paylink.runtime import Runtime
 
 payments_router = APIRouter(prefix="/payments", tags=["payments"])
@@ -138,9 +137,12 @@ class RefundRequestResponse(BaseModel):
 
 
 def _payment_service(session: Session, runtime: Runtime) -> PaymentService:
-    bus = EventBus()
-    NotificationService(session, config=runtime.config, senders=runtime.senders, bus=bus).register()
-    return PaymentService(session, config=runtime.config, adapters=runtime.adapters, bus=bus)
+    return PaymentService(
+        session,
+        config=runtime.config,
+        adapters=runtime.adapters,
+        bus=OutboxPublisher(session),
+    )
 
 
 @payments_router.post("", response_model=PaymentResponse, status_code=status.HTTP_201_CREATED)

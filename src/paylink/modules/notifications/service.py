@@ -60,9 +60,13 @@ class NotificationService:
 
     def on_event(self, event: DomainEvent) -> None:
         try:
-            self._notify(event)
+            self.handle(event)
         except Exception:
             logger.exception("Notification handler failed for %r", event)
+
+    def handle(self, event: DomainEvent) -> None:
+        """Process one event and let errors reach the caller (queue retry)."""
+        self._notify(event)
 
     def _notify(self, event: DomainEvent) -> None:
         payment = self._session.scalar(
@@ -78,6 +82,17 @@ class NotificationService:
             logger.error("No notification template for '%s'", template_key)
             return
         body = str(template).format(**values)[:500]
+        sent = self._session.scalar(
+            select(NotificationRecord.id)
+            .where(
+                NotificationRecord.payment_id == payment.id,
+                NotificationRecord.body == body,
+            )
+            .limit(1)
+        )
+        if sent is not None:
+            logger.info("Notification already recorded for %s; skipping", payment.reference)
+            return
         for channel in self._channels:
             self._deliver(payment, channel, body)
 

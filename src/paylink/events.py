@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,50 @@ class PaymentUnknown(DomainEvent):
     reference: str = ""
     customer_id: UUID | None = None
     amount: Decimal = Decimal("0.00")
+
+
+EVENT_TYPES: dict[str, type[DomainEvent]] = {
+    "PaymentCompleted": PaymentCompleted,
+    "PaymentFailed": PaymentFailed,
+    "PaymentUnknown": PaymentUnknown,
+}
+
+_DECIMAL_FIELDS = {"amount", "fee"}
+_UUID_FIELDS = {"customer_id"}
+
+
+def event_payload(event: DomainEvent) -> dict[str, Any]:
+    """Turn a domain event into JSON-safe data for the outbox."""
+    data: dict[str, Any] = {"occurred_at": event.occurred_at.isoformat()}
+    for item in fields(event):
+        if item.name == "occurred_at":
+            continue
+        value = getattr(event, item.name)
+        if isinstance(value, (Decimal, UUID)):
+            value = str(value)
+        data[item.name] = value
+    return data
+
+
+def event_from_payload(event_type: str, payload: Mapping[str, Any]) -> DomainEvent:
+    """Rebuild a domain event from outbox data."""
+    cls = EVENT_TYPES.get(event_type)
+    if cls is None:
+        raise ValueError(f"Unknown event type '{event_type}'")
+    values: dict[str, Any] = {"occurred_at": datetime.fromisoformat(str(payload["occurred_at"]))}
+    for item in fields(cls):
+        if item.name == "occurred_at":
+            continue
+        raw = payload.get(item.name, item.default)
+        if raw is None:
+            values[item.name] = None
+        elif item.name in _DECIMAL_FIELDS:
+            values[item.name] = Decimal(str(raw))
+        elif item.name in _UUID_FIELDS:
+            values[item.name] = UUID(str(raw))
+        else:
+            values[item.name] = raw
+    return cls(**values)
 
 
 Handler = Callable[[DomainEvent], None]

@@ -26,6 +26,7 @@ from paylink.modules.payment_processing.settlement import OutcomeApplier
 from paylink.modules.payment_processing.states import PaymentState
 from paylink.modules.reconciliation.models import (
     ReconciliationItemRecord,
+    ReconciliationWatchRecord,
     SettlementRunRecord,
 )
 
@@ -109,6 +110,7 @@ class ReconciliationService:
                 )
                 differences += 1
                 continue
+            self._resolve_watch(payment, run)
             difference = self._compare(payment, line.status)
             if difference is not None:
                 self._flag(run, payment, difference)
@@ -117,6 +119,18 @@ class ReconciliationService:
             run.status = "differences_found"
         self._session.commit()
         return run
+
+    def _resolve_watch(self, payment: PaymentRecord, run: SettlementRunRecord) -> None:
+        watch = self._session.scalar(
+            select(ReconciliationWatchRecord).where(
+                ReconciliationWatchRecord.payment_id == payment.id,
+                ReconciliationWatchRecord.status == "waiting",
+            )
+        )
+        if watch is not None:
+            watch.status = "resolved"
+            watch.resolved_at = self._clock()
+            watch.settlement_run_id = run.id
 
     def _compare(self, payment: PaymentRecord, status: str) -> str | None:
         state = PaymentState(payment.state)

@@ -19,6 +19,7 @@ from paylink.modules.reconciliation.models import (
     SettlementRunRecord,
 )
 from paylink.modules.reconciliation.service import ReconciliationService
+from paylink.outbox import OutboxPublisher
 from paylink.runtime import Runtime
 
 router = APIRouter(prefix="/admin/reconciliation", tags=["reconciliation"])
@@ -68,7 +69,7 @@ def start_run(
         BillerCatalog(session).get(request.biller_key)
     except CatalogNotFound as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
-    service = ReconciliationService(session, config=runtime.config)
+    service = ReconciliationService(session, config=runtime.config, bus=OutboxPublisher(session))
     try:
         run = service.run(request.biller_key, request.settlement_file)
     except ValueError as error:

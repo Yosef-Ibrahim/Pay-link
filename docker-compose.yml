@@ -49,6 +49,28 @@ services:
       timeout: 3s
       retries: 5
 
+  worker-notifications:
+    build: .
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    command: ["sh", "-c", "PYTHONPATH=src python -m paylink.worker notifications"]
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  worker-reconciliation:
+    build: .
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    command: ["sh", "-c", "PYTHONPATH=src python -m paylink.worker reconciliation"]
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
   mock-electroco:
     build: .
     environment:
