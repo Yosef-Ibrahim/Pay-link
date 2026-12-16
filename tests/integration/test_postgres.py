@@ -18,6 +18,8 @@ EXPECTED_SCHEMA_TABLES = {
     "biller_services",
     "billers",
     "customers",
+    "event_deliveries",
+    "event_outbox",
     "fee_rules",
     "idempotency_records",
     "ledger_entries",
@@ -25,6 +27,7 @@ EXPECTED_SCHEMA_TABLES = {
     "payment_attempts",
     "payments",
     "reconciliation_items",
+    "reconciliation_watches",
     "refund_requests",
     "required_inputs",
     "settlement_runs",
@@ -59,7 +62,7 @@ def test_alembic_upgrade_history_and_current_on_postgres(postgres_engine) -> Non
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0002_phase2_schema"
+            == "0004_event_bus"
         )
 
 
@@ -82,7 +85,7 @@ def test_alembic_downgrade_and_reupgrade_on_disposable_postgres(postgres_engine)
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0002_phase2_schema"
+            == "0004_event_bus"
         )
 
 

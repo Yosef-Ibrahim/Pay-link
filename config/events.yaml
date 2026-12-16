@@ -1,0 +1,3 @@
+events:
+  poll_interval_seconds: 1
+  batch_size: 20

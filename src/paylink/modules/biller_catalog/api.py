@@ -1,14 +1,13 @@
-import os
-import secrets
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Self
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
+from paylink.auth import require_admin_token
 from paylink.database import get_db_session
 from paylink.modules.biller_catalog.models import BillerRecord, BillerServiceRecord
 from paylink.modules.biller_catalog.service import (
@@ -95,23 +94,6 @@ class BillerResponse(BaseModel):
     adapter_key: str
     active: bool
     services: list[ServiceResponse]
-
-
-def require_admin_token(
-    x_admin_token: str | None = Header(default=None),
-) -> str:
-    expected_token = os.getenv("PAYLINK_ADMIN_TOKEN")
-    if not expected_token:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Catalog administration is not configured",
-        )
-    if x_admin_token is None or not secrets.compare_digest(x_admin_token, expected_token):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid administrator credentials",
-        )
-    return "admin"
 
 
 def get_catalog(session: Session = Depends(get_db_session)) -> Iterator[BillerCatalog]:

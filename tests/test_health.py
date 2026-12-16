@@ -34,20 +34,40 @@ def test_readiness_returns_service_unavailable_when_database_fails(monkeypatch) 
     assert response.json() == {"detail": "Database is unavailable"}
 
 
-def test_openapi_documents_health_and_biller_catalog_routes() -> None:
+def test_openapi_documents_every_route() -> None:
     response = client.get("/openapi.json")
 
     assert response.status_code == 200
-    assert set(response.json()["paths"]) == {
+    paths = response.json()["paths"]
+    assert set(paths) == {
         "/health",
         "/ready",
         "/billers",
         "/billers/{adapter_key}",
+        "/billers/{biller_key}/callbacks",
         "/admin/billers",
         "/admin/billers/{adapter_key}",
         "/admin/billers/{adapter_key}/services",
         "/admin/services/{service_id}",
+        "/admin/customers/{customer_id}/block",
+        "/customers",
+        "/customers/{customer_id}",
+        "/customers/{customer_id}/verification",
+        "/wallets",
+        "/wallets/{wallet_id}",
+        "/wallets/{wallet_id}/top-ups",
+        "/wallets/{wallet_id}/ledger",
+        "/inquiries",
+        "/payments",
+        "/payments/{reference}",
+        "/payments/{reference}/history",
+        "/payments/{reference}/refund-requests",
+        "/admin/refund-requests/{request_id}/review",
+        "/admin/reconciliation/runs",
+        "/admin/reconciliation/runs/{run_id}",
     }
+    operations = sum(len(operations) for operations in paths.values())
+    assert operations >= 25
 
 
 def test_swagger_ui_is_available() -> None:

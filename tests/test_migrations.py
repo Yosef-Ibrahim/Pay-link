@@ -11,6 +11,8 @@ EXPECTED_SCHEMA_TABLES = {
     "biller_services",
     "billers",
     "customers",
+    "event_deliveries",
+    "event_outbox",
     "fee_rules",
     "idempotency_records",
     "ledger_entries",
@@ -18,6 +20,7 @@ EXPECTED_SCHEMA_TABLES = {
     "payment_attempts",
     "payments",
     "reconciliation_items",
+    "reconciliation_watches",
     "refund_requests",
     "required_inputs",
     "settlement_runs",
@@ -53,10 +56,14 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         }["amount"]
         assert amount_type.precision == 12
         assert amount_type.scale == 2
+        payment_columns = {column["name"] for column in inspector.get_columns("payments")}
+        assert {"biller_key", "biller_reference"} <= payment_columns
+        assert "blocked_until" in {column["name"] for column in inspector.get_columns("customers")}
+        assert "body" in {column["name"] for column in inspector.get_columns("notifications")}
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0002_phase2_schema"
+                == "0004_event_bus"
             )
 
         command.downgrade(config, "base")
@@ -76,7 +83,7 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0002_phase2_schema"
+                == "0004_event_bus"
             )
     finally:
         engine.dispose()
