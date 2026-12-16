@@ -318,3 +318,47 @@ def test_admin_routes_require_the_token(api: SimpleNamespace) -> None:
 
 def test_health_is_still_ok(api: SimpleNamespace) -> None:
     assert api.client.get("/health").json() == {"status": "ok"}
+
+
+def test_customer_verification_and_admin_block_controls(api: SimpleNamespace) -> None:
+    client = api.client
+    customer = client.post("/customers", json={}).json()
+
+    upgraded = client.post(f"/customers/{customer['id']}/verification", json={"level": "verified"})
+    blocked = client.post(
+        f"/admin/customers/{customer['id']}/block",
+        headers=_admin(),
+        json={"blocked": True},
+    )
+    unblocked = client.post(
+        f"/admin/customers/{customer['id']}/block",
+        headers=_admin(),
+        json={"blocked": False},
+    )
+
+    assert upgraded.status_code == 200
+    assert upgraded.json()["verification_level"] == "verified"
+    assert blocked.json()["status"] == "blocked"
+    assert unblocked.json()["status"] == "active"
+    assert client.get("/customers/00000000-0000-0000-0000-000000000000").status_code == 404
+
+
+def test_wallet_routes_validate_owner_amount_and_missing_wallet(api: SimpleNamespace) -> None:
+    client = api.client
+    customer = client.post("/customers", json={}).json()
+    body = {"owner_type": "customer", "owner_id": customer["id"]}
+    first = client.post("/wallets", json=body)
+    second = client.post("/wallets", json=body)
+    wallet_id = first.json()["id"]
+    missing = "00000000-0000-0000-0000-000000000000"
+
+    assert first.status_code == 201
+    assert second.json()["id"] == wallet_id
+    assert (
+        client.post("/wallets", json={"owner_type": "customer", "owner_id": missing}).status_code
+        == 404
+    )
+    assert client.post(f"/wallets/{wallet_id}/top-ups", json={"amount": "0"}).status_code == 422
+    assert client.get(f"/wallets/{missing}").status_code == 404
+    assert client.get(f"/wallets/{missing}/ledger").status_code == 404
+    assert client.post(f"/wallets/{missing}/top-ups", json={"amount": "10.00"}).status_code == 404

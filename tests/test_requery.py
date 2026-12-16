@@ -14,6 +14,7 @@ from paylink.modules.accounts_wallet.models import CustomerRecord
 from paylink.modules.accounts_wallet.service import WalletService
 from paylink.modules.biller_catalog.models import BillerRecord, BillerServiceRecord
 from paylink.modules.biller_integration.contracts import PaymentOutcome, PaymentResult
+from paylink.modules.biller_integration.errors import BillerTransportError
 from paylink.modules.biller_integration.factory import BillerAdapterFactory
 from paylink.modules.payment_processing.models import PaymentRecord
 from paylink.modules.payment_processing.requery import RequeryService
@@ -43,10 +44,17 @@ class SequenceAdapter:
         return PaymentResult(PaymentOutcome.UNKNOWN, biller_reference)
 
 
+class FailingQueryAdapter(SequenceAdapter):
+    async def query(self, biller_reference: str) -> PaymentResult:
+        raise BillerTransportError("biller is down")
+
+
 def _unknown_payment(
     session: Session,
     config: Config,
     query_results: list[PaymentResult],
+    *,
+    failing_query: bool = False,
 ) -> tuple[RequeryService, PaymentRecord, UUID, EventBus]:
     customer = CustomerRecord(verification_level="basic", status="active")
     session.add(customer)
@@ -66,7 +74,11 @@ def _unknown_payment(
     )
     session.add(service)
     session.flush()
-    adapter = SequenceAdapter(PaymentResult(PaymentOutcome.UNKNOWN, None), query_results)
+    adapter: SequenceAdapter = (
+        FailingQueryAdapter(PaymentResult(PaymentOutcome.UNKNOWN, None), query_results)
+        if failing_query
+        else SequenceAdapter(PaymentResult(PaymentOutcome.UNKNOWN, None), query_results)
+    )
     bus = EventBus()
     factory = BillerAdapterFactory({"electroco": adapter})
     payment_service = PaymentService(
@@ -138,3 +150,16 @@ def test_a_refusal_on_requery_releases_the_hold(session: Session, config: Config
     assert balance.total == Decimal("500.00")
     assert balance.held == Decimal("0.00")
     assert failed[0].reason == "Bill not found"
+
+
+def test_a_biller_error_during_requery_keeps_the_payment_unknown(
+    session: Session, config: Config
+) -> None:
+    requery, payment, wallet_id, _ = _unknown_payment(session, config, [], failing_query=True)
+
+    outcomes = asyncio.run(requery.run_due(NOW + ONE_MINUTE))
+
+    assert [outcome.state for outcome in outcomes] == [PaymentState.UNKNOWN]
+    assert payment.state == PaymentState.UNKNOWN
+    balance = WalletService(session).balance(wallet_id)
+    assert balance.held == Decimal("102.50")

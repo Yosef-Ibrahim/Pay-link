@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 import paylink.models  # noqa: F401  (registers every table)
 from paylink.config import Config
-from paylink.events import EventBus
+from paylink.events import EventBus, PaymentCompleted
 from paylink.modules.accounts_wallet.models import CustomerRecord
 from paylink.modules.accounts_wallet.service import WalletService
 from paylink.modules.biller_catalog.models import BillerRecord, BillerServiceRecord
@@ -199,3 +199,26 @@ def test_templates_and_retry_count_come_from_config(session: Session, config: Co
     assert sms.body == f"DONE {payment.reference} 100.00"
     assert sms.retry_count == 1
     assert sms.status == "undelivered"
+
+
+def test_a_repeated_event_does_not_create_duplicate_notifications(
+    session: Session, config: Config
+) -> None:
+    senders = {"sms": RecordingSender(), "push": RecordingSender()}
+    payment = _run_payment(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"), senders)
+    service = NotificationService(session, config=config, senders=senders, bus=EventBus())
+
+    service.handle(
+        PaymentCompleted(
+            reference=payment.reference,
+            customer_id=payment.customer_id,
+            amount=payment.amount,
+            fee=payment.fee,
+        )
+    )
+
+    rows = session.scalars(
+        select(NotificationRecord).where(NotificationRecord.payment_id == payment.id)
+    ).all()
+    assert len(rows) == 2
+    assert len(senders["sms"].sent) == 1

@@ -17,6 +17,7 @@ from paylink.modules.biller_integration.contracts import (
 from paylink.modules.biller_integration.errors import (
     AdapterNotConfigured,
     BillerProtocolError,
+    BillerTransportError,
 )
 from paylink.modules.biller_integration.factory import BillerAdapterFactory
 
@@ -138,3 +139,89 @@ def test_adapter_factory_resolves_configured_adapter_and_rejects_unknown_key() -
     assert factory.create("electroco") is adapter
     with pytest.raises(AdapterNotConfigured):
         factory.create("unknown")
+
+
+def test_aquaco_adapter_inquiry_and_malformed_xml() -> None:
+    async def run() -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if b"<Inquiry>" in request.content:
+                return httpx.Response(
+                    200,
+                    text=(
+                        "<Response><Status>success</Status><Amount>100.00</Amount>"
+                        "<Reference>A-9</Reference></Response>"
+                    ),
+                )
+            return httpx.Response(200, text="not xml")
+
+        async with _client(handler) as client:
+            adapter = AquaCoAdapter("http://aquaco", client)
+            inquiry = await adapter.inquire(InquiryRequest("water", {"account": "A-1"}))
+            with pytest.raises(BillerProtocolError):
+                await adapter.pay(
+                    PaymentRequest("pay-1", "water", Decimal("10.00"), {"account": "A-1"})
+                )
+
+        assert inquiry.amount == Decimal("100.00")
+        assert inquiry.biller_reference == "A-9"
+
+    asyncio.run(run())
+
+
+def test_adapter_maps_http_and_transport_errors() -> None:
+    async def run() -> None:
+        def http_error(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(500, json={"detail": "boom"})
+
+        async with _client(http_error) as client:
+            with pytest.raises(BillerProtocolError):
+                await ElectroCoAdapter("http://electroco", client).pay(
+                    PaymentRequest("pay-1", "electricity", Decimal("20.00"), {})
+                )
+
+        def transport_error(_request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("down")
+
+        async with _client(transport_error) as client:
+            with pytest.raises(BillerTransportError):
+                await ElectroCoAdapter("http://electroco", client).pay(
+                    PaymentRequest("pay-1", "electricity", Decimal("20.00"), {})
+                )
+
+    asyncio.run(run())
+
+
+def test_topupnet_adapter_inquiry_and_sync_rejection() -> None:
+    async def run() -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/inquiries":
+                return httpx.Response(200, json={"amount": "25.00", "reference": "T-INQ"})
+            return httpx.Response(200, json={"status": "paid", "reference": "T-1"})
+
+        async with _client(handler) as client:
+            adapter = TopUpNetAdapter("http://topupnet", client)
+            inquiry = await adapter.inquire(InquiryRequest("mobile", {"phone": "010"}))
+            with pytest.raises(BillerProtocolError):
+                await adapter.pay(
+                    PaymentRequest("pay-1", "mobile", Decimal("25.00"), {"phone": "010"})
+                )
+
+        assert inquiry.amount == Decimal("25.00")
+        assert inquiry.biller_reference == "T-INQ"
+
+    asyncio.run(run())
+
+
+def test_electroco_v2_rejects_more_than_two_decimals() -> None:
+    async def run() -> None:
+        def handler(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={})
+
+        async with _client(handler) as client:
+            adapter = ElectroCoAdapter(
+                "http://electroco", client, api_version="v2", signing_secret=b"secret"
+            )
+            with pytest.raises(ValueError):
+                await adapter.pay(PaymentRequest("pay-1", "electricity", Decimal("20.005"), {}))
+
+    asyncio.run(run())

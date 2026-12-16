@@ -1,12 +1,14 @@
 """Event-bus evolution: PostgreSQL outbox, worker consumers and watches."""
 
 import asyncio
+import threading
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 import paylink.models  # noqa: F401  (registers every table)
 from paylink.config import Config
@@ -26,7 +28,13 @@ from paylink.modules.payment_processing.service import NewPayment, PaymentServic
 from paylink.modules.reconciliation.models import ReconciliationWatchRecord
 from paylink.modules.reconciliation.service import ReconciliationService
 from paylink.outbox import EventDeliveryRecord, EventOutboxRecord, OutboxPublisher
-from paylink.worker import notification_handler, process_pending, reconciliation_handler
+from paylink.worker import (
+    build_handler,
+    notification_handler,
+    process_pending,
+    reconciliation_handler,
+    run_loop,
+)
 
 NOW = datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
 
@@ -193,3 +201,39 @@ def test_event_payload_round_trip() -> None:
     rebuilt = event_from_payload("PaymentCompleted", event_payload(event))
 
     assert rebuilt == event
+
+
+def test_unknown_event_type_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Unknown event type"):
+        event_from_payload("UnknownEvent", {})
+
+
+def test_build_handler_returns_a_consumer_and_rejects_unknown(config: Config) -> None:
+    assert callable(build_handler("notifications", config))
+    assert callable(build_handler("reconciliation", config))
+    with pytest.raises(ValueError):
+        build_handler("unknown", config)
+
+
+def test_run_loop_processes_pending_events_and_stops(
+    session_factory: sessionmaker[Session], config: Config
+) -> None:
+    with session_factory() as session:
+        _payment_with_outbox(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"))
+    stop = threading.Event()
+    seen: list[str] = []
+
+    def handler(_db: Session, event: PaymentCompleted) -> None:
+        seen.append(event.reference)
+        stop.set()
+
+    run_loop(
+        "notifications",
+        session_factory,
+        handler,
+        poll_interval=0.01,
+        batch_size=5,
+        stop=stop,
+    )
+
+    assert len(seen) == 1

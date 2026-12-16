@@ -117,3 +117,33 @@ def test_every_configured_rule_is_built_at_startup(config: Config) -> None:
     engine = FeeEngine(config)
 
     assert set(engine.rule_names()) >= {"electroco", "aquaco", "topupnet", "internet"}
+
+
+def test_negative_or_invalid_amount_is_rejected(engine: FeeEngine) -> None:
+    with pytest.raises(ValueError):
+        engine.quote("electroco", Decimal("-1.00"), at=INSIDE_PROMOTION)
+    with pytest.raises(ValueError):
+        engine.quote("electroco", Decimal("1.005"), at=INSIDE_PROMOTION)
+    with pytest.raises(ValueError):
+        engine.commission(Decimal("NaN"))
+
+
+def test_invalid_promotion_date_is_rejected() -> None:
+    config = Config(
+        {
+            "fees": {
+                "rules": {},
+                "default": {"type": "fixed", "amount": "0.00"},
+                "promotion": {
+                    "biller_key": "aquaco",
+                    "starts_at": "not-a-date",
+                    "ends_at": "2026-12-31T23:59:59+00:00",
+                    "fee": "0.00",
+                },
+                "commission": {"rate": "0.40"},
+            }
+        }
+    )
+
+    with pytest.raises(ConfigError):
+        FeeEngine(config)

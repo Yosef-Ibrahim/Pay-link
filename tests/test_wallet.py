@@ -88,6 +88,22 @@ def test_unknown_wallet_is_reported(session: Session) -> None:
         WalletService(session).balance(uuid4())
 
 
+def test_top_up_rejects_invalid_amounts(session: Session) -> None:
+    service = WalletService(session)
+    wallet = service.open_wallet(owner_type="customer", owner_id=uuid4())
+
+    for amount in (Decimal("0.00"), Decimal("-5.00"), Decimal("1.005"), Decimal("NaN")):
+        with pytest.raises(ValueError):
+            service.top_up(wallet.id, amount)
+
+    assert service.balance(wallet.id).total == Decimal("0.00")
+
+
+def test_hold_on_unknown_wallet_is_reported(session: Session) -> None:
+    with pytest.raises(WalletNotFound):
+        WalletService(session).hold(uuid4(), Decimal("10.00"))
+
+
 def test_money_movement_writes_an_audit_record(session: Session) -> None:
     service = WalletService(session)
     wallet = service.open_wallet(owner_type="customer", owner_id=uuid4())

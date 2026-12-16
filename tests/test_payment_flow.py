@@ -4,8 +4,9 @@ import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -13,14 +14,20 @@ import paylink.models  # noqa: F401  (registers every table)
 from paylink.audit import AuditRecord
 from paylink.config import Config
 from paylink.events import EventBus, PaymentCompleted, PaymentFailed, PaymentUnknown
-from paylink.modules.accounts_wallet.models import CustomerRecord
+from paylink.modules.accounts_wallet.models import AgentRecord, CustomerRecord
 from paylink.modules.accounts_wallet.service import WalletService
 from paylink.modules.biller_catalog.models import BillerRecord, BillerServiceRecord
 from paylink.modules.biller_integration.contracts import PaymentOutcome, PaymentResult
+from paylink.modules.biller_integration.errors import BillerTransportError
 from paylink.modules.biller_integration.factory import BillerAdapterFactory
 from paylink.modules.payment_processing.idempotency import IdempotencyConflict
 from paylink.modules.payment_processing.models import PaymentRecord
-from paylink.modules.payment_processing.service import NewPayment, PaymentService
+from paylink.modules.payment_processing.service import (
+    CustomerNotFound,
+    NewPayment,
+    PaymentService,
+    ServiceNotAvailable,
+)
 from paylink.modules.payment_processing.states import PaymentState
 
 NOW = datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
@@ -257,3 +264,66 @@ def test_hard_case_6_duplicate_callback_completes_once(session: Session, config:
         select(AuditRecord).where(AuditRecord.reason.like("Duplicate callback ignored%"))
     ).all()
     assert len(duplicates) == 1
+
+
+def test_agent_payment_credits_forty_percent_commission(session: Session, config: Config) -> None:
+    seeded = _seed(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"))
+    agent = AgentRecord(status="active")
+    session.add(agent)
+    session.flush()
+    wallets = WalletService(session)
+    agent_wallet = wallets.open_wallet(owner_type="agent", owner_id=agent.id)
+    wallets.top_up(agent_wallet.id, Decimal("500.00"))
+
+    view = asyncio.run(seeded.service.create(_new(seeded, agent_id=agent.id)))
+
+    assert view.state is PaymentState.COMPLETED
+    balance = wallets.balance(agent_wallet.id)
+    assert balance.total == Decimal("398.50")
+    assert balance.held == Decimal("0.00")
+
+
+def test_biller_error_becomes_unknown_and_keeps_the_hold(session: Session, config: Config) -> None:
+    class FailingAdapter(StubAdapter):
+        async def pay(self, request: object) -> PaymentResult:
+            raise BillerTransportError("biller is down")
+
+    seeded = _seed(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"))
+    failing = PaymentService(
+        session,
+        config=config,
+        adapters=BillerAdapterFactory({"electroco": FailingAdapter(seeded.adapter.result)}),
+        bus=EventBus(),
+        clock=lambda: NOW,
+    )
+
+    view = asyncio.run(failing.create(_new(seeded)))
+
+    assert view.state is PaymentState.UNKNOWN
+    assert view.reason == "Biller response could not be read"
+    assert _balance(session, seeded).held == Decimal("102.50")
+
+
+def test_unknown_customer_and_inactive_service_are_rejected(
+    session: Session, config: Config
+) -> None:
+    seeded = _seed(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"))
+
+    with pytest.raises(CustomerNotFound):
+        asyncio.run(
+            seeded.service.create(
+                NewPayment(
+                    customer_id=uuid4(),
+                    service_id=seeded.service_id,
+                    amount=Decimal("100.00"),
+                    customer_inputs={},
+                )
+            )
+        )
+
+    service = session.get(BillerServiceRecord, seeded.service_id)
+    assert service is not None
+    service.active = False
+    session.flush()
+    with pytest.raises(ServiceNotAvailable):
+        asyncio.run(seeded.service.create(_new(seeded)))

@@ -142,3 +142,27 @@ def test_a_headerless_file_is_still_read(session: Session, config: Config) -> No
     )
 
     assert run.status == "matched"
+
+
+def test_an_unknown_settlement_status_is_flagged(session: Session, config: Config) -> None:
+    payment = _payment(session, config, PaymentResult(PaymentOutcome.COMPLETED, "E-1"))
+
+    run = ReconciliationService(session, config=config).run(
+        "electroco", f"reference,status\n{payment.reference},pending\n"
+    )
+
+    items = _items(session, run.id)
+    assert run.status == "differences_found"
+    assert len(items) == 1
+    assert "unknown status" in items[0].difference.lower()
+
+
+def test_unknown_payment_listed_as_failed_is_refunded(session: Session, config: Config) -> None:
+    payment = _payment(session, config, PaymentResult(PaymentOutcome.UNKNOWN, None))
+
+    run = ReconciliationService(session, config=config).run(
+        "electroco", f"reference,status\n{payment.reference},failed\n"
+    )
+
+    assert run.status == "matched"
+    assert PaymentState(payment.state) is PaymentState.REFUNDED
