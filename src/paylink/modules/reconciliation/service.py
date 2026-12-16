@@ -7,7 +7,6 @@ payment or the ledger for that case.
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -29,8 +28,6 @@ from paylink.modules.reconciliation.models import (
     ReconciliationWatchRecord,
     SettlementRunRecord,
 )
-
-logger = logging.getLogger(__name__)
 
 FAILED_STATES = (PaymentState.FAILED, PaymentState.REFUNDED)
 

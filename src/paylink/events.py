@@ -106,9 +106,6 @@ class EventBus:
     def subscribe(self, event_type: type[DomainEvent], handler: Handler) -> None:
         self._handlers[event_type].append(handler)
 
-    def subscribers(self, event_type: type[DomainEvent]) -> list[Handler]:
-        return list(self._handlers.get(event_type, ()))
-
     def publish(self, event: DomainEvent) -> list[tuple[Handler, Exception]]:
         """Call every subscriber. Return the failures instead of raising them."""
         failures: list[tuple[Handler, Exception]] = []

@@ -55,12 +55,6 @@ class Config:
             raise ConfigError(f"Configuration '{path}' must be an integer")
         return value
 
-    def text(self, path: str) -> str:
-        value = self.value(path)
-        if not isinstance(value, str):
-            raise ConfigError(f"Configuration '{path}' must be text")
-        return value
-
     def sequence(self, path: str) -> list[Any]:
         value = self.value(path)
         if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):

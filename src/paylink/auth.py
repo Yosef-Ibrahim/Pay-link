@@ -1,6 +1,6 @@
 """Shared administrator guard.
 
-Phase 1 uses an administrator token from the environment. Role-based JWT
+Admin routes use an administrator token from the environment. Role-based JWT
 access (Q-07) is a later step; this guard keeps every admin route closed.
 """
 

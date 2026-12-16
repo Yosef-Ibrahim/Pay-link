@@ -55,10 +55,6 @@ class BillerCatalog:
             raise CatalogNotFound("Biller not found")
         return biller
 
-    def get(self, adapter_key: str) -> BillerRecord:
-        """Return a biller in any state (active or disabled)."""
-        return self._get_admin_biller(adapter_key)
-
     def create_biller(self, *, name: str, adapter_key: str) -> BillerRecord:
         biller = BillerRecord(name=name, adapter_key=adapter_key, active=True)
         self._session.add(biller)
