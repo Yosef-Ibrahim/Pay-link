@@ -49,18 +49,20 @@ def _decimal_amount(value: object) -> Decimal:
     return amount
 
 
+_OUTCOME_ALIASES = {
+    "paid": PaymentOutcome.COMPLETED,
+    "success": PaymentOutcome.COMPLETED,
+    "succeeded": PaymentOutcome.COMPLETED,
+    "refused": PaymentOutcome.FAILED,
+    "rejected": PaymentOutcome.FAILED,
+    "processing": PaymentOutcome.UNKNOWN,
+}
+
+
 def _outcome(value: object) -> PaymentOutcome:
     normalized = str(value).lower()
-    aliases = {
-        "paid": PaymentOutcome.COMPLETED,
-        "success": PaymentOutcome.COMPLETED,
-        "succeeded": PaymentOutcome.COMPLETED,
-        "refused": PaymentOutcome.FAILED,
-        "rejected": PaymentOutcome.FAILED,
-        "processing": PaymentOutcome.UNKNOWN,
-    }
-    if normalized in aliases:
-        return aliases[normalized]
+    if normalized in _OUTCOME_ALIASES:
+        return _OUTCOME_ALIASES[normalized]
     try:
         return PaymentOutcome(normalized)
     except ValueError as exc:
@@ -83,6 +85,17 @@ def _json_payload(response: httpx.Response) -> dict[str, object]:
     if not isinstance(payload, dict):
         raise BillerProtocolError("Biller response must be a JSON object")
     return payload
+
+
+def _electroco_v2_result(payload: dict[str, object]) -> PaymentResult:
+    """Map ElectroCo v2 field names to the common payment result."""
+    return _payment_result(
+        {
+            "status": payload.get("result"),
+            "reference": payload.get("biller_txn_id"),
+            "message": payload.get("message"),
+        }
+    )
 
 
 class ElectroCoAdapter(_HttpBillerAdapter):
@@ -186,13 +199,7 @@ class ElectroCoAdapter(_HttpBillerAdapter):
             payload = _json_payload(response)
             if self._api_version == "v1":
                 return _payment_result(payload)
-            return _payment_result(
-                {
-                    "status": payload.get("result"),
-                    "reference": payload.get("biller_txn_id"),
-                    "message": payload.get("message"),
-                }
-            )
+            return _electroco_v2_result(payload)
         except (TypeError, ValueError) as exc:
             raise BillerProtocolError("ElectroCo payment response is invalid") from exc
 
@@ -206,13 +213,7 @@ class ElectroCoAdapter(_HttpBillerAdapter):
             payload = _json_payload(response)
             if self._api_version == "v1":
                 return _payment_result(payload)
-            return _payment_result(
-                {
-                    "status": payload.get("result"),
-                    "reference": payload.get("biller_txn_id"),
-                    "message": payload.get("message"),
-                }
-            )
+            return _electroco_v2_result(payload)
         except (TypeError, ValueError) as exc:
             raise BillerProtocolError("ElectroCo status response is invalid") from exc
 

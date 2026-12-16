@@ -144,6 +144,71 @@ def test_catalog_rejects_invalid_service_amount_ranges(client: TestClient) -> No
     assert response.status_code == 422
 
 
+def test_catalog_admin_errors_for_unknown_and_invalid_updates(client: TestClient) -> None:
+    headers = _admin_headers()
+    missing = "00000000-0000-0000-0000-000000000000"
+
+    assert (
+        client.patch("/admin/billers/missing", headers=headers, json={"active": False}).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            "/admin/billers/missing/services",
+            headers=headers,
+            json={
+                "name": "X",
+                "minimum_amount": "5.00",
+                "maximum_amount": "10.00",
+                "required_inputs": [],
+            },
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            f"/admin/services/{missing}", headers=headers, json={"active": False}
+        ).status_code
+        == 404
+    )
+    client.post(
+        "/admin/billers",
+        headers=headers,
+        json={"name": "ElectroCo", "adapter_key": "electroco"},
+    )
+    service = client.post(
+        "/admin/billers/electroco/services",
+        headers=headers,
+        json={
+            "name": "Electricity",
+            "minimum_amount": "5.00",
+            "maximum_amount": "100.00",
+            "required_inputs": [],
+        },
+    ).json()
+    invalid_range = client.patch(
+        f"/admin/services/{service['id']}",
+        headers=headers,
+        json={"minimum_amount": "200.00"},
+    )
+    duplicate_inputs = client.post(
+        "/admin/billers/electroco/services",
+        headers=headers,
+        json={
+            "name": "Gas",
+            "minimum_amount": "5.00",
+            "maximum_amount": "100.00",
+            "required_inputs": [
+                {"field_name": "meter", "data_type": "string"},
+                {"field_name": "meter", "data_type": "string"},
+            ],
+        },
+    )
+
+    assert invalid_range.status_code == 422
+    assert duplicate_inputs.status_code == 422
+
+
 def test_catalog_admin_api_fails_explicitly_when_not_configured(
     monkeypatch,
 ) -> None:
