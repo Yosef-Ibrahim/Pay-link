@@ -12,6 +12,14 @@ it. Two cases must be told apart:
 1. The same key and the same request data: a safe retry.
 2. The same key and different request data: a client bug or a key reuse.
 
+## Options considered
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Store the key and a request hash; same hash returns the first result, different hash returns HTTP 409 (chosen)** | A retry is safe; a changed request fails loudly and never charges a second amount | Clients must send a new key for a new payment; the payload hash must include every field that changes the payment |
+| B. Same key always returns the first result, even with different data | Simple; no conflict path to handle | Hides a client bug: a customer could approve 100 EGP and the server returns an old 50 EGP payment; support cannot see the mismatch |
+| C. Same key with different data starts a new payment or overwrites the old one | No conflict for the client | Breaks the purpose of the key and can charge twice; rejected |
+
 ## Decision
 
 Store `account_id:key` with a SHA-256 hash of the canonical request payload in
@@ -31,4 +39,5 @@ still finds the first payment.
 - A changed payload with an old key fails loudly instead of silently.
 - Clients must send a new key for a new payment.
 - The hash covers amount, service, customer and inputs; adding a field to the
-  payload changes the hash.
+  payload changes the hash, so old records may need a migration if the payload
+  shape changes.

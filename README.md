@@ -96,10 +96,14 @@ Unit tests use SQLite and need no server. The PostgreSQL integration tests in
 - `docs/adr/0001-postgres-alembic.md` — PostgreSQL + Alembic
 - `docs/adr/0002-idempotency-409.md` — same key with different data returns 409
 - `docs/adr/0003-hold-before-biller-call.md` — hold before the biller call
-- `docs/patterns.md` — five patterns: problem, code before, final code, folder
+- `docs/adr/0004-architecture-style.md` — hexagonal modular monolith
+- `docs/adr/0005-module-communication.md` — service layer + in-process event bus
+- `docs/adr/0006-data-ownership.md` — one database, one owner per table
+- `docs/patterns.md` — five patterns: problem, code before, AI prompt and critique, final code, folder, map
+- `docs/non-functional-requirements.md` — measured NFR results
 - `docs/deployment-comparison.md` — deployment options, health check, rollback
 - `docs/electroco-v2.md` — ElectroCo v2 changed files
-- `docs/requirements.md`, `docs/architecture.md`, `docs/design/` — Phase 1 pack
+- `docs/architecture.md` — Phase 2 architecture; `docs/requirements.md`, `docs/design/` — Phase 1 pack
 
 ## Migrations
 
