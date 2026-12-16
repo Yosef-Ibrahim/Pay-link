@@ -85,6 +85,23 @@ Module map (prompt name -> repository folder, existing convention):
 | D3 | All 8 hard cases green in one pipeline run | done (local run) |
 | D4 | `final` tag | done |
 
+## Cleanup baseline
+
+Recorded on branch `cleanup` at commit `97af271` (16 December 2026):
+
+| Check | Baseline result |
+|---|---|
+| Unit tests (`pytest tests --ignore=tests/integration --cov=paylink --cov-fail-under=70`) | 104 passed |
+| Coverage | 88.10% (2345 statements, 279 missed; gate 70%) |
+| Hard-case tests (`pytest tests -k hard_case_ --ignore=tests/integration`) | 10 passed (8 hard cases plus 2 extra matching tests) |
+| Linter (`ruff check .`) | clean |
+| Formatter (`ruff format --check .`) | clean (94 files) |
+| Type checker | not configured (no mypy or pyright in the project) |
+| `docker compose up -d --no-build` | 7 containers up: api, db, 3 mock billers, 2 workers; api and db healthy |
+| `GET /health` | `{"status":"ok"}` |
+| `GET /ready` | `{"status":"ready","database":"ok"}` |
+| Folder tree | recorded before cleanup; must stay identical |
+
 ## Log
 
 - Start: read `prompt.md`, `README.md`, `docs/requirements.md`, brief hard cases, existing Phase 2 code (catalog, adapters, mocks, factory).
