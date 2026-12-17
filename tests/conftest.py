@@ -1,6 +1,7 @@
 import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
+os.environ.setdefault("ELECTROCO_V2_SIGNING_SECRET", "test-electroco-signing-secret")
 
 from collections.abc import Iterator  # noqa: E402
 

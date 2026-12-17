@@ -18,24 +18,36 @@ docker compose up --build -d
 ```
 
 Change the local passwords in `.env` before you share a machine. Compose starts
-PostgreSQL, the API, three mock billers (ElectroCo, AquaCo, TopUpNet) and two
-event workers (`worker-notifications`, `worker-reconciliation`). The API
-container applies the Alembic migrations before it starts, then runs four
-Uvicorn workers. The workers read the `event_outbox` table after the API is
-healthy.
+PostgreSQL, the API, three mock billers (ElectroCo, AquaCo, TopUpNet) and three
+workers (`worker-notifications`, `worker-reconciliation`, `worker-requery`).
+The API container applies the Alembic migrations (including
+`0005_seed_catalog`, which seeds ElectroCo, AquaCo, TopUpNet and their services
+and required inputs on a fresh database) before it starts, then runs four
+Uvicorn workers. The workers read `event_outbox` / poll due `Unknown` payments
+after the API is healthy.
 
 - API health: <http://localhost:8000/health> -> `{"status":"ok"}`
 - API and database readiness: <http://localhost:8000/ready> -> `{"status":"ready","database":"ok"}`
 - Interactive API documentation: <http://localhost:8000/docs>
+- Small CLI client (health, billers, inquire, pay, payment, daily-report):
+  `PYTHONPATH=src python -m paylink.cli --help`
 
 Stop the system with `docker compose down`. Do not add `--volumes` unless you
 want to delete the local database.
 
 Run without Docker: create a PostgreSQL database, set `DATABASE_URL`, then
 `pip install -r requirements-dev.txt`, `alembic upgrade head`,
-`uvicorn paylink.main:app --app-dir src --reload`. Start the event workers in two
-more terminals: `PYTHONPATH=src python -m paylink.worker notifications` and
-`PYTHONPATH=src python -m paylink.worker reconciliation`.
+`uvicorn paylink.main:app --app-dir src --reload`. Start the three workers in
+separate terminals: `PYTHONPATH=src python -m paylink.worker notifications`,
+`PYTHONPATH=src python -m paylink.worker reconciliation` and
+`PYTHONPATH=src python -m paylink.worker requery`.
+
+## Docker images
+
+Each component has its own Dockerfile so CI and Compose build only what it
+needs: `Dockerfile` (API), `Dockerfile.worker` (all three workers),
+`Dockerfile.mock-electroco`, `Dockerfile.mock-aquaco` and
+`Dockerfile.mock-topupnet`.
 
 ## Configuration
 
@@ -53,6 +65,27 @@ Every number lives in `/config` as YAML. Nothing is written in code.
 | `config/events.yaml` | event worker poll interval and batch size |
 
 `paylink/config.py` loads the folder and fails at startup if a value is missing.
+In Compose the `./config` folder is bind-mounted into the API (read-write) and
+workers (read-only), so admin changes persist on the host.
+`GET /admin/config` returns the current fees and limits; `PATCH
+/admin/config/fees` and `PATCH /admin/config/limits` validate, write the YAML
+file atomically and audit the change. A fingerprint check reloads the config
+and rebuilds the runtime without restarting the containers (FR-24).
+
+## Mock biller controls
+
+The three mock servers accept environment variables for demos and failure
+testing (all defaults keep the happy path):
+
+| Mock | Variable | Effect |
+|---|---|---|
+| ElectroCo | `ELECTROCO_RESPONSE_DELAY_SECONDS` | delay every request (e.g. `12` to exercise the 10 s timeout) |
+| ElectroCo | `ELECTROCO_SIMULATE_FAILURE` | `1`/`true` makes payments fail with `Simulated biller refusal` |
+| AquaCo | `AQUACO_RESPONSE_DELAY_SECONDS` | delay every SOAP request (e.g. `2`-`4` for slow responses) |
+| AquaCo | `AQUACO_FORCE_REFUSAL` | `1`/`true` refuses payments with `Simulated biller refusal` |
+| TopUpNet | `TOPUPNET_CALLBACK_URL` | callback URL (Compose default `http://api:8000/billers/topupnet/callbacks`) |
+| TopUpNet | `TOPUPNET_CALLBACK_DELAY_SECONDS` | delay before sending the callback (default `3`) |
+| TopUpNet | `TOPUPNET_FORCE_FAILURE` | `1`/`true` makes the callback report `failed` |
 
 ## Modules
 
@@ -64,7 +97,7 @@ One folder per module; modules talk through interfaces and events only.
 | P2 Biller Catalog + Integration | `src/paylink/modules/biller_catalog`, `biller_integration` | Adapter + Factory |
 | P3 Payment Processing + Fraud | `src/paylink/modules/payment_processing` | State + Chain of Responsibility |
 | P4 Notifications + Reconciliation | `src/paylink/modules/notifications`, `reconciliation` | Observer + event bus |
-| Shared | `src/paylink/config.py`, `events.py`, `outbox.py`, `worker.py`, `audit.py`, `runtime.py`, `auth.py` | — |
+| Shared | `src/paylink/config.py`, `config_api.py`, `events.py`, `outbox.py`, `worker.py`, `audit.py`, `runtime.py`, `auth.py`, `deps.py`, `cli.py` | — |
 
 Hard case tests: `tests/test_payment_flow.py` (1, 2, 3, 6), `tests/test_wallet.py`
 (4), `tests/test_notifications.py` (5), `tests/test_reconciliation.py` (7),
@@ -75,14 +108,17 @@ Hard case tests: `tests/test_payment_flow.py` (1, 2, 3, 6), `tests/test_wallet.p
 | Method and path | Purpose |
 |---|---|
 | `POST /customers`, `POST /customers/{id}/verification` | register, upgrade to verified |
-| `POST /wallets`, `GET /wallets/{id}`, `POST /wallets/{id}/top-ups`, `GET /wallets/{id}/ledger` | wallet and ledger |
-| `GET /billers`, `GET /billers/{key}`, `/admin/billers...` | biller catalog |
+| `POST /wallets`, `GET /wallets/{id}`, `POST /wallets/{id}/top-ups`, `GET /wallets/{id}/ledger` | wallet and ledger (entries include `created_at` and `description`) |
+| `GET /billers`, `GET /billers/{key}`, `/admin/billers...`, `/admin/services/{id}` | biller catalog (seeded with ElectroCo, AquaCo, TopUpNet) |
 | `POST /inquiries` | bill amount, fee and total before paying |
 | `POST /payments` (header `Idempotency-Key`) | start a payment |
 | `GET /payments/{reference}`, `GET /payments/{reference}/history` | payment state and full history |
 | `POST /billers/{key}/callbacks` | asynchronous biller callback |
 | `POST /payments/{reference}/refund-requests`, `POST /admin/refund-requests/{id}/review` | completed-payment refund |
 | `POST /admin/reconciliation/runs`, `GET /admin/reconciliation/runs/{id}` | nightly settlement comparison |
+| `POST /admin/agents`, `GET /admin/agents/{id}` | create/read agent accounts (FR-17) |
+| `GET /admin/config`, `PATCH /admin/config/fees`, `PATCH /admin/config/limits` | admin fee/limit changes without redeploy (FR-24) |
+| `GET /admin/reports/daily?date=YYYY-MM-DD` | daily totals: payments, fees, commissions, per-biller failures (FR-28) |
 
 Admin routes need the `X-Admin-Token` header (value from `PAYLINK_ADMIN_TOKEN`).
 
@@ -107,9 +143,11 @@ Unit tests use SQLite and need no server. The PostgreSQL integration tests in
 - `docs/adr/0006-data-ownership.md` — one database, one owner per table
 - `docs/patterns.md` — five patterns: problem, code before, AI prompt and critique, final code, folder, map
 - `docs/non-functional-requirements.md` — measured NFR results
+- `docs/quality-analysis.md` — one-page performance, resilience and modifiability analysis
 - `docs/deployment-comparison.md` — deployment options, health check, rollback
-- `docs/electroco-v2.md` — ElectroCo v2 changed files
+- `docs/electroco-v2.md` — ElectroCo v2 (v2 is the configured default) changed files
 - `docs/architecture.md` — Phase 2 architecture; `docs/requirements.md`, `docs/design/` — Phase 1 pack
+- CLI: `PYTHONPATH=src python -m paylink.cli health` (run `--help` for commands)
 
 ## Migrations
 

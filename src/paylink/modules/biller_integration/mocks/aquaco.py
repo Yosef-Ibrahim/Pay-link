@@ -1,3 +1,5 @@
+import asyncio
+import os
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 from xml.etree import ElementTree
@@ -9,6 +11,22 @@ payments: dict[str, tuple[str, str]] = {}
 BILL_AMOUNT = Decimal("100.00")
 
 
+def _delay_seconds() -> float:
+    try:
+        return max(0.0, float(os.getenv("AQUACO_RESPONSE_DELAY_SECONDS", "0")))
+    except ValueError:
+        return 0.0
+
+
+def _force_refusal() -> bool:
+    return os.getenv("AQUACO_FORCE_REFUSAL", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -16,6 +34,9 @@ def health() -> dict[str, str]:
 
 @app.post("/soap")
 async def soap(request: Request) -> Response:
+    delay = _delay_seconds()
+    if delay:
+        await asyncio.sleep(delay)
     try:
         root = ElementTree.fromstring(await request.body())
         operation = root.tag
@@ -55,7 +76,10 @@ def _payment(request: ElementTree.Element) -> ElementTree.Element:
     if not amount.is_finite() or amount <= 0:
         raise HTTPException(status_code=422, detail="Amount must be positive")
     reference = f"aqua-{uuid4().hex}"
-    if amount > BILL_AMOUNT:
+    if _force_refusal():
+        status = "failed"
+        message = "Simulated biller refusal"
+    elif amount > BILL_AMOUNT:
         status = "failed"
         message = "Payment exceeds bill amount"
     else:

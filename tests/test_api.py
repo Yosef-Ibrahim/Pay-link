@@ -1,17 +1,19 @@
 """HTTP API tests: payments, callbacks, inquiries, refunds and reconciliation."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import paylink.models  # noqa: F401  (registers every table)
+from paylink.audit import AuditRecord
 from paylink.config import Config
 from paylink.database import Base, get_db_session
 from paylink.deps import get_runtime
@@ -22,6 +24,7 @@ from paylink.modules.biller_integration.contracts import (
     PaymentResult,
 )
 from paylink.modules.biller_integration.factory import BillerAdapterFactory
+from paylink.modules.payment_processing.models import PaymentRecord
 from paylink.runtime import Runtime
 
 ADMIN_TOKEN = "test-admin-token"
@@ -75,7 +78,9 @@ def api(config: Config, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNames
     app.dependency_overrides[get_db_session] = override_session
     app.dependency_overrides[get_runtime] = lambda: runtime
     try:
-        yield SimpleNamespace(client=TestClient(app), adapter=adapter, runtime=runtime)
+        yield SimpleNamespace(
+            client=TestClient(app), adapter=adapter, runtime=runtime, factory=factory
+        )
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
@@ -154,6 +159,7 @@ def test_payment_endpoint_completes_and_moves_the_ledger(
     assert wallet["held"] == "0.00"
     ledger = api.client.get(f"/wallets/{ids[1]}/ledger").json()
     assert {entry["entry_type"] for entry in ledger} == {"top_up", "hold", "capture"}
+    assert all({"created_at", "description"} <= set(entry) for entry in ledger)
     history = api.client.get(f"/payments/{body['reference']}/history").json()
     assert history["payment"]["state"] == "completed"
     assert len(history["attempts"]) == 1
@@ -362,3 +368,118 @@ def test_wallet_routes_validate_owner_amount_and_missing_wallet(api: SimpleNames
     assert client.get(f"/wallets/{missing}").status_code == 404
     assert client.get(f"/wallets/{missing}/ledger").status_code == 404
     assert client.post(f"/wallets/{missing}/top-ups", json={"amount": "10.00"}).status_code == 404
+
+
+def test_admin_can_create_an_agent_and_open_its_wallet(api: SimpleNamespace) -> None:
+    client = api.client
+    unauthorized = client.post("/admin/agents")
+    created = client.post("/admin/agents", headers=_admin())
+
+    assert unauthorized.status_code == 401
+    assert created.status_code == 201
+    agent_id = created.json()["id"]
+    assert created.json()["status"] == "active"
+    wallet = client.post("/wallets", json={"owner_type": "agent", "owner_id": agent_id})
+    assert wallet.status_code == 201
+    assert wallet.json()["owner_type"] == "agent"
+    read = client.get(f"/admin/agents/{agent_id}", headers=_admin())
+    assert read.status_code == 200
+    assert read.json()["id"] == agent_id
+
+
+def test_rejected_payment_idempotency_key_returns_the_original_result(
+    api: SimpleNamespace,
+) -> None:
+    ids = _setup(api)
+    customer = api.client.post("/customers", json={}).json()
+    api.client.post("/wallets", json={"owner_type": "customer", "owner_id": customer["id"]})
+    body = {
+        "customer_id": customer["id"],
+        "service_id": str(ids[2]),
+        "amount": "100.00",
+        "customer_inputs": {"meter_number": "12345"},
+    }
+    headers = {"Idempotency-Key": "reject-1"}
+
+    first = api.client.post("/payments", headers=headers, json=body)
+    second = api.client.post("/payments", headers=headers, json=body)
+    conflict = api.client.post("/payments", headers=headers, json={**body, "amount": "150.00"})
+
+    assert first.status_code == 201
+    assert first.json()["state"] == "rejected"
+    assert second.status_code == 201
+    assert second.json()["reference"] == first.json()["reference"]
+    assert second.json()["state"] == "rejected"
+    assert conflict.status_code == 409
+    with api.factory() as session:
+        assert len(list(session.scalars(select(PaymentRecord)))) == 1
+
+
+def test_daily_totals_report_lists_fees_commissions_and_failures(
+    api: SimpleNamespace,
+) -> None:
+    ids = _setup(api)
+    customer_id, _, service_id = ids
+    agent = api.client.post("/admin/agents", headers=_admin()).json()
+    agent_wallet = api.client.post(
+        "/wallets", json={"owner_type": "agent", "owner_id": agent["id"]}
+    ).json()
+    assert (
+        api.client.post(
+            f"/wallets/{agent_wallet['id']}/top-ups", json={"amount": "500.00"}
+        ).status_code
+        == 201
+    )
+    completed = api.client.post(
+        "/payments",
+        json={
+            "customer_id": str(customer_id),
+            "service_id": str(service_id),
+            "amount": "100.00",
+            "customer_inputs": {"meter_number": "12345"},
+            "agent_id": agent["id"],
+        },
+    )
+    assert completed.status_code == 201
+    api.adapter.result = PaymentResult(PaymentOutcome.FAILED, "F-1", "Biller refused")
+    failed = _payment(api, ids)
+    assert failed.status_code == 201
+    assert failed.json()["state"] == "refunded"
+    today = datetime.now(UTC).date().isoformat()
+
+    response = api.client.get(f"/admin/reports/daily?date={today}", headers=_admin())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "date": today,
+        "total_payments": 2,
+        "completed_payments": 1,
+        "failed_payments": 1,
+        "unknown_payments": 0,
+        "rejected_payments": 0,
+        "fees_earned": "2.50",
+        "commissions_paid": "1.00",
+        "failures_by_biller": {"electroco": 1},
+    }
+    assert api.client.get(f"/admin/reports/daily?date={today}").status_code == 401
+
+
+def test_admin_catalog_and_reconciliation_actions_are_audited(api: SimpleNamespace) -> None:
+    ids = _setup(api)
+    reference = _payment(api, ids).json()["reference"]
+    response = api.client.post(
+        "/admin/reconciliation/runs",
+        headers=_admin(),
+        json={
+            "biller_key": "electroco",
+            "settlement_file": f"reference,status\n{reference},paid\n",
+        },
+    )
+    assert response.status_code == 201
+
+    with api.factory() as session:
+        reasons = list(session.scalars(select(AuditRecord.reason)))
+
+    assert any(reason.startswith("Biller created: electroco") for reason in reasons)
+    assert any(reason.startswith("Service created: electroco/") for reason in reasons)
+    assert "Settlement run started: electroco" in reasons

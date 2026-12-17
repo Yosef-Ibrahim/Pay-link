@@ -18,7 +18,9 @@ services:
       retries: 10
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       PAYLINK_ADMIN_TOKEN: ${PAYLINK_ADMIN_TOKEN:-}
@@ -26,6 +28,8 @@ services:
       AQUACO_BASE_URL: http://mock-aquaco:8000
       TOPUPNET_BASE_URL: http://mock-topupnet:8000
       ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-}
+    volumes:
+      - ./config:/app/config
     command:
       [
         "sh",
@@ -56,9 +60,13 @@ services:
       retries: 5
 
   worker-notifications:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    volumes:
+      - ./config:/app/config:ro
     command: ["sh", "-c", "PYTHONPATH=src python -m paylink.worker notifications"]
     depends_on:
       db:
@@ -67,9 +75,13 @@ services:
         condition: service_healthy
 
   worker-reconciliation:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    volumes:
+      - ./config:/app/config:ro
     command: ["sh", "-c", "PYTHONPATH=src python -m paylink.worker reconciliation"]
     depends_on:
       db:
@@ -77,21 +89,39 @@ services:
       api:
         condition: service_healthy
 
+  worker-requery:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      ELECTROCO_BASE_URL: http://mock-electroco:8000
+      AQUACO_BASE_URL: http://mock-aquaco:8000
+      TOPUPNET_BASE_URL: http://mock-topupnet:8000
+      ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-}
+    volumes:
+      - ./config:/app/config:ro
+    command: ["sh", "-c", "PYTHONPATH=src python -m paylink.worker requery"]
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      mock-electroco:
+        condition: service_healthy
+      mock-aquaco:
+        condition: service_healthy
+      mock-topupnet:
+        condition: service_healthy
+
   mock-electroco:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.mock-electroco
     environment:
       ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-}
-    command:
-      [
-        "uvicorn",
-        "paylink.modules.biller_integration.mocks.electroco:app",
-        "--app-dir",
-        "src",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-      ]
+      ELECTROCO_RESPONSE_DELAY_SECONDS: ${ELECTROCO_RESPONSE_DELAY_SECONDS:-0}
+      ELECTROCO_SIMULATE_FAILURE: ${ELECTROCO_SIMULATE_FAILURE:-0}
     healthcheck:
       test:
         [
@@ -105,18 +135,12 @@ services:
       retries: 5
 
   mock-aquaco:
-    build: .
-    command:
-      [
-        "uvicorn",
-        "paylink.modules.biller_integration.mocks.aquaco:app",
-        "--app-dir",
-        "src",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-      ]
+    build:
+      context: .
+      dockerfile: Dockerfile.mock-aquaco
+    environment:
+      AQUACO_RESPONSE_DELAY_SECONDS: ${AQUACO_RESPONSE_DELAY_SECONDS:-0}
+      AQUACO_FORCE_REFUSAL: ${AQUACO_FORCE_REFUSAL:-0}
     healthcheck:
       test:
         [
@@ -130,18 +154,13 @@ services:
       retries: 5
 
   mock-topupnet:
-    build: .
-    command:
-      [
-        "uvicorn",
-        "paylink.modules.biller_integration.mocks.topupnet:app",
-        "--app-dir",
-        "src",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-      ]
+    build:
+      context: .
+      dockerfile: Dockerfile.mock-topupnet
+    environment:
+      TOPUPNET_CALLBACK_URL: ${TOPUPNET_CALLBACK_URL:-http://api:8000/billers/topupnet/callbacks}
+      TOPUPNET_CALLBACK_DELAY_SECONDS: ${TOPUPNET_CALLBACK_DELAY_SECONDS:-3}
+      TOPUPNET_FORCE_FAILURE: ${TOPUPNET_FORCE_FAILURE:-0}
     healthcheck:
       test:
         [

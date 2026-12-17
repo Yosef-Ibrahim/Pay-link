@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -28,6 +29,7 @@ from paylink.money import require_positive_money
 customers_router = APIRouter(prefix="/customers", tags=["customers"])
 wallets_router = APIRouter(prefix="/wallets", tags=["wallets"])
 accounts_admin_router = APIRouter(prefix="/admin/customers", tags=["customers"])
+agents_admin_router = APIRouter(prefix="/admin/agents", tags=["agents"])
 
 
 class CustomerCreate(BaseModel):
@@ -81,12 +83,30 @@ class TopUpResponse(BaseModel):
     available: Decimal
 
 
+class AgentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    status: str
+
+
 class LedgerEntryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     entry_type: str
     amount: Decimal
     payment_id: UUID | None
+    created_at: datetime
+    description: str
+
+
+LEDGER_DESCRIPTIONS = {
+    "top_up": "Wallet top-up",
+    "refund": "Payment refund",
+    "commission": "Agent commission",
+    "hold": "Funds held",
+    "release": "Hold released",
+    "capture": "Funds captured",
+}
 
 
 def _customer_or_404(session: Session, customer_id: UUID) -> CustomerRecord:
@@ -156,6 +176,30 @@ def change_block_status(
     return customer
 
 
+@agents_admin_router.post("", response_model=AgentResponse, status_code=status.HTTP_201_CREATED)
+def create_agent(
+    _actor: str = Depends(require_admin_token),
+    session: Session = Depends(get_db_session),
+) -> AgentRecord:
+    agent = AgentRecord(status="active")
+    session.add(agent)
+    record_audit(session, actor="admin", reason="Agent created")
+    session.commit()
+    return agent
+
+
+@agents_admin_router.get("/{agent_id}", response_model=AgentResponse)
+def read_agent(
+    agent_id: UUID,
+    _actor: str = Depends(require_admin_token),
+    session: Session = Depends(get_db_session),
+) -> AgentRecord:
+    agent = session.get(AgentRecord, agent_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    return agent
+
+
 @wallets_router.post("", response_model=WalletResponse, status_code=status.HTTP_201_CREATED)
 def open_wallet(
     request: WalletCreate, session: Session = Depends(get_db_session)
@@ -218,15 +262,24 @@ def top_up_wallet(
 @wallets_router.get("/{wallet_id}/ledger", response_model=list[LedgerEntryResponse])
 def read_ledger(
     wallet_id: UUID, session: Session = Depends(get_db_session)
-) -> list[LedgerEntryRecord]:
+) -> list[LedgerEntryResponse]:
     try:
         WalletService(session).get_wallet(wallet_id)
     except WalletNotFound as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
-    return list(
-        session.scalars(
-            select(LedgerEntryRecord)
-            .where(LedgerEntryRecord.wallet_id == wallet_id)
-            .order_by(LedgerEntryRecord.created_at, LedgerEntryRecord.id)
-        )
+    entries = session.scalars(
+        select(LedgerEntryRecord)
+        .where(LedgerEntryRecord.wallet_id == wallet_id)
+        .order_by(LedgerEntryRecord.created_at, LedgerEntryRecord.id)
     )
+    return [
+        LedgerEntryResponse(
+            id=entry.id,
+            entry_type=entry.entry_type,
+            amount=entry.amount,
+            payment_id=entry.payment_id,
+            created_at=entry.created_at,
+            description=LEDGER_DESCRIPTIONS.get(entry.entry_type, entry.entry_type),
+        )
+        for entry in entries
+    ]

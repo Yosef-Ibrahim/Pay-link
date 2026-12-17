@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import json
@@ -25,13 +26,36 @@ class PaymentRequest(InquiryRequest):
     amount: Decimal = Field(gt=0)
 
 
+def _delay_seconds() -> float:
+    try:
+        return max(0.0, float(os.getenv("ELECTROCO_RESPONSE_DELAY_SECONDS", "0")))
+    except ValueError:
+        return 0.0
+
+
+async def _maybe_delay() -> None:
+    delay = _delay_seconds()
+    if delay:
+        await asyncio.sleep(delay)
+
+
+def _simulate_failure() -> bool:
+    return os.getenv("ELECTROCO_SIMULATE_FAILURE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
 @app.post("/inquiries")
-def inquire(request: InquiryRequest) -> dict[str, str]:
+async def inquire(request: InquiryRequest) -> dict[str, str]:
+    await _maybe_delay()
     meter_number = request.customer.get("meter_number")
     if not meter_number:
         raise HTTPException(status_code=422, detail="meter_number is required")
@@ -39,19 +63,28 @@ def inquire(request: InquiryRequest) -> dict[str, str]:
 
 
 @app.post("/payments")
-def pay(request: PaymentRequest) -> dict[str, str]:
+async def pay(request: PaymentRequest) -> dict[str, str]:
+    await _maybe_delay()
     reference = f"electro-{uuid4().hex}"
-    result = {
-        "status": "paid",
-        "reference": reference,
-        "message": "Payment completed",
-    }
+    if _simulate_failure():
+        result = {
+            "status": "failed",
+            "reference": reference,
+            "message": "Simulated biller refusal",
+        }
+    else:
+        result = {
+            "status": "paid",
+            "reference": reference,
+            "message": "Payment completed",
+        }
     payments[reference] = result
     return result
 
 
 @app.get("/payments/{payment_reference}")
-def query(payment_reference: str) -> dict[str, str]:
+async def query(payment_reference: str) -> dict[str, str]:
+    await _maybe_delay()
     result = payments.get(payment_reference)
     if result is None:
         raise HTTPException(status_code=404, detail="Payment not found")
@@ -60,6 +93,7 @@ def query(payment_reference: str) -> dict[str, str]:
 
 @app.post("/v2/inquiries")
 async def inquire_v2(request: Request) -> JSONResponse:
+    await _maybe_delay()
     payload = await _verified_payload(request)
     if isinstance(payload, JSONResponse):
         return payload
@@ -80,6 +114,7 @@ async def inquire_v2(request: Request) -> JSONResponse:
 
 @app.post("/v2/payments")
 async def pay_v2(request: Request) -> JSONResponse:
+    await _maybe_delay()
     payload = await _verified_payload(request)
     if isinstance(payload, JSONResponse):
         return payload
@@ -94,9 +129,13 @@ async def pay_v2(request: Request) -> JSONResponse:
         raise HTTPException(status_code=422, detail="Invalid payment request")
     biller_reference = f"electro-v2-{uuid4().hex}"
     result: dict[str, str | int] = {
-        "result": "paid",
+        "result": "failed" if _simulate_failure() else "paid",
         "biller_txn_id": biller_reference,
-        "message": f"Payment {client_reference} completed",
+        "message": (
+            "Simulated biller refusal"
+            if _simulate_failure()
+            else f"Payment {client_reference} completed"
+        ),
     }
     v2_payments[biller_reference] = result
     return JSONResponse(result)
@@ -104,6 +143,7 @@ async def pay_v2(request: Request) -> JSONResponse:
 
 @app.get("/v2/payments/{biller_reference}")
 async def query_v2(biller_reference: str, request: Request) -> JSONResponse:
+    await _maybe_delay()
     payload = await _verified_payload(request)
     if isinstance(payload, JSONResponse):
         return payload
