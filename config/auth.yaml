@@ -1,0 +1,7 @@
+# Customer authentication. The signing secret itself is PAYLINK_JWT_SECRET in
+# the environment: a secret never lives in a file that the console can rewrite.
+auth:
+  issuer: "paylink"
+  access_token_ttl_minutes: 30
+  password_min_length: 8
+  pbkdf2_iterations: 600000

@@ -1,0 +1,26 @@
+# Recording override: the API with ONE Uvicorn worker.
+#
+# The circuit breaker keeps its counters in the process memory (see
+# limitations.md, "The circuit breaker lives in one process"). With the four
+# workers of docker-compose.yml a payment can reach a worker whose breaker is
+# still closed, so `demo breaker` may print "retried" where the script says
+# "fail fast". One worker means one breaker: the third consecutive failure opens
+# it and the rest of the demo fails fast on every run.
+#
+# This file changes one thing, the API command, and changes nothing on its own.
+# The default stack is still the four-worker one in docker-compose.yml; use this
+# file only to record the demo and the video:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml down
+#
+# Everything else (PostgreSQL, the three mock billers, the three workers) is
+# unchanged, and the console, the API and the demos behave exactly as usual.
+services:
+  api:
+    command:
+      [
+        "sh",
+        "-c",
+        "alembic upgrade head && uvicorn paylink.main:app --app-dir src --host 0.0.0.0 --port 8000 --workers 1",
+      ]

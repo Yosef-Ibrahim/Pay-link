@@ -1,0 +1,25 @@
+billers:
+  electroco:
+    name: "ElectroCo"
+    adapter: "electroco"
+    base_url_env: "ELECTROCO_BASE_URL"
+    api_version: "v2"
+    callback_secret_env: "ELECTROCO_CALLBACK_SIGNING_SECRET"
+    # v2 signs the client_reference, so the biller de-duplicates a repeated
+    # payment call: retrying it cannot charge the customer twice.
+    payment_retry_safe: true
+  aquaco:
+    name: "AquaCo"
+    adapter: "aquaco"
+    base_url_env: "AQUACO_BASE_URL"
+    callback_secret_env: "AQUACO_CALLBACK_SIGNING_SECRET"
+    # The SOAP contract carries no idempotency key: a retried payment may move
+    # money a second time, so a payment to AquaCo is never retried.
+    payment_retry_safe: false
+  topupnet:
+    name: "TopUpNet"
+    adapter: "topupnet"
+    base_url_env: "TOPUPNET_BASE_URL"
+    callback_secret_env: "TOPUPNET_CALLBACK_SIGNING_SECRET"
+    # The payment_reference is the biller's idempotency key.
+    payment_retry_safe: true

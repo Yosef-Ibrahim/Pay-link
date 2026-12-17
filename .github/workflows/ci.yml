@@ -1,0 +1,220 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Check formatting
+        run: ruff format --check .
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run unit tests and measure coverage
+        run: >-
+          pytest tests
+          --ignore=tests/integration
+          --cov=paylink
+          --cov-fail-under=70
+          --cov-report=term-missing
+          --cov-report=xml
+
+  hard-cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run the 8 hard case tests
+        run: pytest tests -k hard_case_ --ignore=tests/integration -v
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: paylink_test
+          POSTGRES_USER: paylink_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylink_test -d paylink_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 5s
+    env:
+      DATABASE_URL: postgresql+psycopg://paylink_test@localhost:5432/paylink_test
+      TEST_DATABASE_URL: postgresql+psycopg://paylink_test@localhost:5432/paylink_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Apply migrations
+        run: alembic upgrade head
+
+      - name: Verify migration history and current revision
+        run: |
+          alembic history
+          alembic current
+
+      - name: Run PostgreSQL integration tests
+        run: pytest tests/integration -v
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        env:
+          POSTGRES_DB: paylink
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: ci-only-password
+          DATABASE_URL: postgresql+psycopg://paylink:ci-only-password@db:5432/paylink
+          PAYLINK_ADMIN_TOKEN: ci-only-admin-token
+          ELECTROCO_V2_SIGNING_SECRET: ci-only-signing-secret
+          ELECTROCO_CALLBACK_SIGNING_SECRET: ci-only-callback-secret
+          AQUACO_CALLBACK_SIGNING_SECRET: ci-only-callback-secret
+          TOPUPNET_CALLBACK_SIGNING_SECRET: ci-only-callback-secret
+        run: docker compose config --quiet
+
+      - name: Build component images
+        run: |
+          docker build --tag paylink-api:ci .
+          docker build --file Dockerfile.worker --tag paylink-worker:ci .
+          docker build --file Dockerfile.mock-electroco --tag paylink-mock-electroco:ci .
+          docker build --file Dockerfile.mock-aquaco --tag paylink-mock-aquaco:ci .
+          docker build --file Dockerfile.mock-topupnet --tag paylink-mock-topupnet:ci .
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, unit-tests, hard-cases, postgres-integration, docker-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_DB: paylink
+      POSTGRES_USER: paylink
+      POSTGRES_PASSWORD: ci-only-password
+      DATABASE_URL: postgresql+psycopg://paylink:ci-only-password@db:5432/paylink
+      PAYLINK_ADMIN_TOKEN: ci-only-admin-token
+      ELECTROCO_V2_SIGNING_SECRET: ci-only-signing-secret
+      ELECTROCO_CALLBACK_SIGNING_SECRET: ci-only-callback-secret
+      AQUACO_CALLBACK_SIGNING_SECRET: ci-only-callback-secret
+      TOPUPNET_CALLBACK_SIGNING_SECRET: ci-only-callback-secret
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Deploy full stack locally
+        run: docker compose up --build -d
+
+      - name: Health check
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health && curl -fsS http://127.0.0.1:8000/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs --tail=200 api
+          exit 1
+
+      - name: Smoke-check the seeded biller catalog
+        run: |
+          curl -fsS http://127.0.0.1:8000/billers > billers.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          keys = {biller["adapter_key"] for biller in json.loads(Path("billers.json").read_text())}
+          assert {"electroco", "aquaco", "topupnet"} <= keys, keys
+          PY
+
+      - name: Rollback procedure (on failure)
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=200 api || true
+          docker compose down --remove-orphans
+          echo "Rollback: deploy the previous passing commit with 'docker compose up --build -d'."
+          echo "If the schema changed, run 'docker compose exec api alembic downgrade -1' first."
+          echo "Full runbook: docs/deployment-comparison.md"

@@ -1,0 +1,17 @@
+# Retry and circuit breaker for biller calls.
+#
+# A payment call is only retried when the biller contract says the call is
+# idempotent by payment_reference (payment_retry_safe in billers.yaml), because
+# a retried payment can charge the customer twice.
+resilience:
+  retry:
+    max_attempts: 3
+    base_delay_ms: 200
+    max_delay_ms: 2000
+    jitter_ratio: 0.5
+    retryable_statuses: [429, 500, 502, 503, 504]
+  circuit_breaker:
+    failure_threshold: 3
+    open_seconds: 20
+    half_open_max_calls: 1
+    half_open_successes: 1

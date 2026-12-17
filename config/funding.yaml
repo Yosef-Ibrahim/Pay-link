@@ -1,0 +1,21 @@
+# Where the money in a wallet comes from.
+#
+# The mock provider stands in for an acquirer and a bank. It answers approved,
+# declined or failed, and the funding module writes the ledger from that answer.
+funding:
+  provider:
+    name: "mock"
+    # What the provider says a brand new source of this kind can fund (EGP).
+    opening_balance:
+      card: "5000.00"
+      bank_account: "50000.00"
+    # The four digits a new source gets when the caller does not name them.
+    default_last4:
+      card: "4242"
+      bank_account: "1234"
+    # Sandbox values, like a test card: these always decline or always fail.
+    sandbox_decline_suffix: "0002"
+    sandbox_failure_suffix: "0003"
+  limits:
+    minimum_top_up: "10.00"
+    maximum_top_up: "20000.00"
