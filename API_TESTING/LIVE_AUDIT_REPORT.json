@@ -1,0 +1,1737 @@
+{
+  "discovered_application_routes": 31,
+  "discovered_mock_routes": 13,
+  "discovered_total_routes": 44,
+  "tested_requests": 92,
+  "passed": 92,
+  "failed": 0,
+  "blocked": 0,
+  "results": [
+    {
+      "name": "Health",
+      "method": "GET",
+      "url": "http://localhost:8000/health",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "name": "Readiness",
+      "method": "GET",
+      "url": "http://localhost:8000/ready",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "ready",
+        "database": "ok"
+      }
+    },
+    {
+      "name": "Create customer",
+      "method": "POST",
+      "url": "http://localhost:8000/customers",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "verification_level": "basic",
+        "status": "active"
+      }
+    },
+    {
+      "name": "Get customer",
+      "method": "GET",
+      "url": "http://localhost:8000/customers/c58d0524-3baa-46b3-9ba8-452946507ef8",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "verification_level": "basic",
+        "status": "active"
+      }
+    },
+    {
+      "name": "Create customer with invalid verification level",
+      "method": "POST",
+      "url": "http://localhost:8000/customers",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "string_pattern_mismatch",
+            "loc": [
+              "body",
+              "verification_level"
+            ],
+            "msg": "String should match pattern '^(basic|verified)$'",
+            "input": "admin",
+            "ctx": {
+              "pattern": "^(basic|verified)$"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Get nonexistent customer",
+      "method": "GET",
+      "url": "http://localhost:8000/customers/00000000-0000-0000-0000-000000000000",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Customer not found"
+      }
+    },
+    {
+      "name": "Upgrade customer verification",
+      "method": "POST",
+      "url": "http://localhost:8000/customers/c58d0524-3baa-46b3-9ba8-452946507ef8/verification",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "verification_level": "verified",
+        "status": "active"
+      }
+    },
+    {
+      "name": "Upgrade customer with invalid level",
+      "method": "POST",
+      "url": "http://localhost:8000/customers/c58d0524-3baa-46b3-9ba8-452946507ef8/verification",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "string_pattern_mismatch",
+            "loc": [
+              "body",
+              "level"
+            ],
+            "msg": "String should match pattern '^verified$'",
+            "input": "basic",
+            "ctx": {
+              "pattern": "^verified$"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Block customer requires admin token",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/customers/c58d0524-3baa-46b3-9ba8-452946507ef8/block",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Block customer",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/customers/c58d0524-3baa-46b3-9ba8-452946507ef8/block",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "verification_level": "verified",
+        "status": "blocked"
+      }
+    },
+    {
+      "name": "Unblock customer",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/customers/c58d0524-3baa-46b3-9ba8-452946507ef8/block",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "verification_level": "verified",
+        "status": "active"
+      }
+    },
+    {
+      "name": "Create agent requires admin token",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/agents",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Create agent",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/agents",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "id": "0cfbe24b-6be7-4610-b73a-e7a97872ff07",
+        "status": "active"
+      }
+    },
+    {
+      "name": "Get agent requires admin token",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/agents/0cfbe24b-6be7-4610-b73a-e7a97872ff07",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Get agent",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/agents/0cfbe24b-6be7-4610-b73a-e7a97872ff07",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "0cfbe24b-6be7-4610-b73a-e7a97872ff07",
+        "status": "active"
+      }
+    },
+    {
+      "name": "Get nonexistent agent",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/agents/00000000-0000-0000-0000-000000000000",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        401,
+        404
+      ],
+      "body": {
+        "detail": "Agent not found"
+      }
+    },
+    {
+      "name": "Open customer wallet",
+      "method": "POST",
+      "url": "http://localhost:8000/wallets",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+        "owner_type": "customer",
+        "owner_id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "total": "0.00",
+        "held": "0.00",
+        "available": "0.00"
+      }
+    },
+    {
+      "name": "Open same wallet again",
+      "method": "POST",
+      "url": "http://localhost:8000/wallets",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+        "owner_type": "customer",
+        "owner_id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "total": "0.00",
+        "held": "0.00",
+        "available": "0.00"
+      }
+    },
+    {
+      "name": "Open wallet with missing owner",
+      "method": "POST",
+      "url": "http://localhost:8000/wallets",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Wallet owner not found"
+      }
+    },
+    {
+      "name": "Get wallet",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+        "owner_type": "customer",
+        "owner_id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "total": "0.00",
+        "held": "0.00",
+        "available": "0.00"
+      }
+    },
+    {
+      "name": "Get nonexistent wallet",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/00000000-0000-0000-0000-000000000000",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Wallet not found"
+      }
+    },
+    {
+      "name": "Top up wallet",
+      "method": "POST",
+      "url": "http://localhost:8000/wallets/86e1b8eb-16c4-4e06-9316-d190ba6a8d65/top-ups",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "entry_id": "09685abf-8490-4ab9-a857-d7f31f90e57f",
+        "wallet_id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+        "amount": "500.00",
+        "total": "500.00",
+        "held": "0.00",
+        "available": "500.00"
+      }
+    },
+    {
+      "name": "Top up wallet with zero",
+      "method": "POST",
+      "url": "http://localhost:8000/wallets/86e1b8eb-16c4-4e06-9316-d190ba6a8d65/top-ups",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "amount"
+            ],
+            "msg": "Value error, amount must be greater than zero",
+            "input": "0",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Top up nonexistent wallet",
+      "method": "POST",
+      "url": "http://localhost:8000/wallets/00000000-0000-0000-0000-000000000000/top-ups",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Wallet not found"
+      }
+    },
+    {
+      "name": "Get wallet ledger",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/86e1b8eb-16c4-4e06-9316-d190ba6a8d65/ledger",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": [
+        {
+          "id": "09685abf-8490-4ab9-a857-d7f31f90e57f",
+          "entry_type": "top_up",
+          "amount": "500.00",
+          "payment_id": null,
+          "created_at": "2026-12-17T20:47:07.617727Z",
+          "description": "Wallet top-up"
+        }
+      ]
+    },
+    {
+      "name": "Get nonexistent wallet ledger",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/00000000-0000-0000-0000-000000000000/ledger",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Wallet not found"
+      }
+    },
+    {
+      "name": "List active billers",
+      "method": "GET",
+      "url": "http://localhost:8000/billers",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": [
+        {
+          "id": "bdb51ddd-2f3d-561e-9b29-66dd0467b7f3",
+          "name": "AquaCo",
+          "adapter_key": "aquaco",
+          "active": true,
+          "services": [
+            {
+              "id": "71cd785d-2a69-5e20-b6f6-1029fac3c93a",
+              "name": "Water",
+              "minimum_amount": "5.00",
+              "maximum_amount": "10000.00",
+              "active": true,
+              "required_inputs": [
+                {
+                  "field_name": "account_number",
+                  "data_type": "string",
+                  "id": "23d9401c-facb-53a7-9047-0ae19cce0ef8"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dab1d34d-6c87-4b8a-a863-964564963a2c",
+          "name": "Audit Biller",
+          "adapter_key": "audit-biller",
+          "active": true,
+          "services": [
+            {
+              "id": "cf9dfa1f-3415-42d2-b74e-d2bd0297efac",
+              "name": "Audit Service",
+              "minimum_amount": "5.00",
+              "maximum_amount": "10000.00",
+              "active": true,
+              "required_inputs": [
+                {
+                  "field_name": "account_number",
+                  "data_type": "string",
+                  "id": "61649931-49c7-4a0f-b0ce-6b2b15a43153"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "5482d5a0-f21c-5d48-a1cd-829f2411fee4",
+          "name": "ElectroCo",
+          "adapter_key": "electroco",
+          "active": true,
+          "services": [
+            {
+              "id": "18ccb697-d137-58ce-86e9-f1c5ba4a0fcf",
+              "name": "Electricity",
+              "minimum_amount": "5.00",
+              "maximum_amount": "10000.00",
+              "active": true,
+              "required_inputs": [
+                {
+                  "field_name": "meter_number",
+                  "data_type": "string",
+                  "id": "9c3e96c9-1ca8-5251-b4d6-4b06a241eb3e"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "97f4d3d9-4b0c-567f-b95d-4584a646759f",
+          "name": "TopUpNet",
+          "adapter_key": "topupnet",
+          "active": true,
+          "services": [
+            {
+              "id": "2d63f0ab-8aa9-57eb-8bbc-ddb7f1278236",
+              "name": "Mobile top-up",
+              "minimum_amount": "5.00",
+              "maximum_amount": "10000.00",
+              "active": true,
+              "required_inputs": [
+                {
+                  "field_name": "phone",
+                  "data_type": "string",
+                  "id": "cf68049c-082c-56b9-89dd-87429f1e668b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Get biller",
+      "method": "GET",
+      "url": "http://localhost:8000/billers/electroco",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "5482d5a0-f21c-5d48-a1cd-829f2411fee4",
+        "name": "ElectroCo",
+        "adapter_key": "electroco",
+        "active": true,
+        "services": [
+          {
+            "id": "18ccb697-d137-58ce-86e9-f1c5ba4a0fcf",
+            "name": "Electricity",
+            "minimum_amount": "5.00",
+            "maximum_amount": "10000.00",
+            "active": true,
+            "required_inputs": [
+              {
+                "field_name": "meter_number",
+                "data_type": "string",
+                "id": "9c3e96c9-1ca8-5251-b4d6-4b06a241eb3e"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Get nonexistent biller",
+      "method": "GET",
+      "url": "http://localhost:8000/billers/not-a-biller",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Biller not found"
+      }
+    },
+    {
+      "name": "Create biller requires admin token",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/billers",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Create biller",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/billers",
+      "status": "PASS",
+      "http_status": 409,
+      "expected": [
+        201,
+        409
+      ],
+      "body": {
+        "detail": "Catalog entry conflicts with an existing entry"
+      }
+    },
+    {
+      "name": "Create duplicate biller",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/billers",
+      "status": "PASS",
+      "http_status": 409,
+      "expected": [
+        409
+      ],
+      "body": {
+        "detail": "Catalog entry conflicts with an existing entry"
+      }
+    },
+    {
+      "name": "Update biller requires admin token",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/billers/electroco",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Update biller",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/billers/electroco",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "5482d5a0-f21c-5d48-a1cd-829f2411fee4",
+        "name": "ElectroCo",
+        "adapter_key": "electroco",
+        "active": true,
+        "services": [
+          {
+            "id": "18ccb697-d137-58ce-86e9-f1c5ba4a0fcf",
+            "name": "Electricity",
+            "minimum_amount": "5.00",
+            "maximum_amount": "10000.00",
+            "active": true,
+            "required_inputs": [
+              {
+                "field_name": "meter_number",
+                "data_type": "string",
+                "id": "9c3e96c9-1ca8-5251-b4d6-4b06a241eb3e"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Create biller service",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/billers/audit-biller/services",
+      "status": "PASS",
+      "http_status": 409,
+      "expected": [
+        201,
+        409
+      ],
+      "body": {
+        "detail": "Catalog entry conflicts with an existing entry"
+      }
+    },
+    {
+      "name": "Create service with invalid amount range",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/billers/audit-biller/services",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body"
+            ],
+            "msg": "Value error, Amount range must be non-negative and ordered",
+            "input": {
+              "name": "Bad Service",
+              "minimum_amount": "100.00",
+              "maximum_amount": "10.00",
+              "required_inputs": []
+            },
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Update service requires admin token",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/services/cf9dfa1f-3415-42d2-b74e-d2bd0297efac",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Update service",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/services/cf9dfa1f-3415-42d2-b74e-d2bd0297efac",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "cf9dfa1f-3415-42d2-b74e-d2bd0297efac",
+        "name": "Audit Service",
+        "minimum_amount": "5.00",
+        "maximum_amount": "10000.00",
+        "active": true,
+        "required_inputs": [
+          {
+            "field_name": "account_number",
+            "data_type": "string",
+            "id": "61649931-49c7-4a0f-b0ce-6b2b15a43153"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Update nonexistent service",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/services/00000000-0000-0000-0000-000000000000",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Service not found"
+      }
+    },
+    {
+      "name": "Inquiry",
+      "method": "POST",
+      "url": "http://localhost:8000/inquiries",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "amount": "350",
+        "service_fee": "2.50",
+        "total": "352.50",
+        "biller_reference": "electro-v2-12345"
+      }
+    },
+    {
+      "name": "Inquiry with missing input",
+      "method": "POST",
+      "url": "http://localhost:8000/inquiries",
+      "status": "PASS",
+      "http_status": 502,
+      "expected": [
+        200,
+        502
+      ],
+      "body": {
+        "detail": "Biller returned HTTP 422"
+      }
+    },
+    {
+      "name": "Inquiry for nonexistent biller",
+      "method": "POST",
+      "url": "http://localhost:8000/inquiries",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Biller not found"
+      }
+    },
+    {
+      "name": "Create payment",
+      "method": "POST",
+      "url": "http://localhost:8000/payments",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "id": "3dbe64de-c690-434e-834e-f5927c4de296",
+        "reference": "PL-2A1DC064DEE2",
+        "state": "completed",
+        "amount": "100.00",
+        "fee": "2.50",
+        "biller_reference": "electro-v2-f5b260b1be8143378a9c619d41e2dfe5",
+        "reason": "Payment PL-2A1DC064DEE2 completed"
+      }
+    },
+    {
+      "name": "Create payment with missing input",
+      "method": "POST",
+      "url": "http://localhost:8000/payments",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": "Missing required inputs: meter_number"
+      }
+    },
+    {
+      "name": "Create payment with unknown service",
+      "method": "POST",
+      "url": "http://localhost:8000/payments",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Service is not available"
+      }
+    },
+    {
+      "name": "Get payment",
+      "method": "GET",
+      "url": "http://localhost:8000/payments/PL-2A1DC064DEE2",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "3dbe64de-c690-434e-834e-f5927c4de296",
+        "reference": "PL-2A1DC064DEE2",
+        "state": "completed",
+        "amount": "100.00",
+        "fee": "2.50",
+        "biller_reference": "electro-v2-f5b260b1be8143378a9c619d41e2dfe5",
+        "reason": null
+      }
+    },
+    {
+      "name": "Get nonexistent payment",
+      "method": "GET",
+      "url": "http://localhost:8000/payments/PL-NOT-FOUND",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Payment not found"
+      }
+    },
+    {
+      "name": "Get payment history",
+      "method": "GET",
+      "url": "http://localhost:8000/payments/PL-2A1DC064DEE2/history",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "payment": {
+          "id": "3dbe64de-c690-434e-834e-f5927c4de296",
+          "reference": "PL-2A1DC064DEE2",
+          "state": "completed",
+          "amount": "100.00",
+          "fee": "2.50",
+          "biller_reference": "electro-v2-f5b260b1be8143378a9c619d41e2dfe5",
+          "reason": null
+        },
+        "attempts": [
+          {
+            "result": "completed",
+            "biller_reference": null,
+            "attempted_at": "2026-12-17T20:47:08.130141Z"
+          }
+        ],
+        "audit": [
+          {
+            "actor": "system",
+            "reason": "Funds held: 102.50 EGP",
+            "occurred_at": "2026-12-17T20:47:08.087223Z"
+          },
+          {
+            "actor": "system",
+            "reason": "Funds captured: 102.50 EGP",
+            "occurred_at": "2026-12-17T20:47:08.131375Z"
+          },
+          {
+            "actor": "system",
+            "reason": "Payment completed",
+            "occurred_at": "2026-12-17T20:47:08.131375Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Get nonexistent payment history",
+      "method": "GET",
+      "url": "http://localhost:8000/payments/PL-NOT-FOUND/history",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Payment not found"
+      }
+    },
+    {
+      "name": "Unknown callback status",
+      "method": "POST",
+      "url": "http://localhost:8000/billers/electroco/callbacks",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": "Unknown callback status"
+      }
+    },
+    {
+      "name": "Callback for nonexistent payment",
+      "method": "POST",
+      "url": "http://localhost:8000/billers/electroco/callbacks",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Payment not found for this biller reference"
+      }
+    },
+    {
+      "name": "Request refund",
+      "method": "POST",
+      "url": "http://localhost:8000/payments/PL-2A1DC064DEE2/refund-requests",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201,
+        409
+      ],
+      "body": {
+        "id": "b1ee3567-0e6d-4a0d-96be-91ad0cb2e788",
+        "payment_id": "3dbe64de-c690-434e-834e-f5927c4de296",
+        "reason": "Automated live audit refund test",
+        "status": "pending"
+      }
+    },
+    {
+      "name": "Request refund for nonexistent payment",
+      "method": "POST",
+      "url": "http://localhost:8000/payments/PL-NOT-FOUND/refund-requests",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Payment not found"
+      }
+    },
+    {
+      "name": "Review refund requires admin token",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/refund-requests/b1ee3567-0e6d-4a0d-96be-91ad0cb2e788/review",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Review refund",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/refund-requests/b1ee3567-0e6d-4a0d-96be-91ad0cb2e788/review",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200,
+        409
+      ],
+      "body": {
+        "id": "b1ee3567-0e6d-4a0d-96be-91ad0cb2e788",
+        "payment_id": "3dbe64de-c690-434e-834e-f5927c4de296",
+        "reason": "Automated live audit refund test",
+        "status": "approved"
+      }
+    },
+    {
+      "name": "Review nonexistent refund",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/refund-requests/00000000-0000-0000-0000-000000000000/review",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Refund request not found"
+      }
+    },
+    {
+      "name": "Daily report requires admin token",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/reports/daily",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Daily report",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/reports/daily",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "date": "2026-12-17",
+        "total_payments": 5,
+        "completed_payments": 5,
+        "failed_payments": 0,
+        "unknown_payments": 0,
+        "rejected_payments": 0,
+        "fees_earned": "12.50",
+        "commissions_paid": "0",
+        "failures_by_biller": {}
+      }
+    },
+    {
+      "name": "Daily report invalid date",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/reports/daily",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "date_from_datetime_parsing",
+            "loc": [
+              "query",
+              "date"
+            ],
+            "msg": "Input should be a valid date or datetime, invalid character in year",
+            "input": "not-a-date",
+            "ctx": {
+              "error": "invalid character in year"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Start reconciliation run",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/reconciliation/runs",
+      "status": "PASS",
+      "http_status": 201,
+      "expected": [
+        201
+      ],
+      "body": {
+        "id": "c281e026-d470-46b5-88f7-4aee1be9f710",
+        "biller_key": "electroco",
+        "status": "matched",
+        "run_date": "2026-12-17T20:47:08.671321Z",
+        "differences": []
+      }
+    },
+    {
+      "name": "Start reconciliation requires admin token",
+      "method": "POST",
+      "url": "http://localhost:8000/admin/reconciliation/runs",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Get reconciliation run",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/reconciliation/runs/c281e026-d470-46b5-88f7-4aee1be9f710",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "c281e026-d470-46b5-88f7-4aee1be9f710",
+        "biller_key": "electroco",
+        "status": "matched",
+        "run_date": "2026-12-17T20:47:08.671321Z",
+        "differences": []
+      }
+    },
+    {
+      "name": "Get nonexistent reconciliation run",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/reconciliation/runs/00000000-0000-0000-0000-000000000000",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Settlement run not found"
+      }
+    },
+    {
+      "name": "Get admin config requires admin token",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/config",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "Get admin config",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/config",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "fees": {
+          "rules": {
+            "electroco": {
+              "type": "fixed",
+              "amount": "2.50"
+            },
+            "aquaco": {
+              "type": "fixed",
+              "amount": "2.50"
+            },
+            "topupnet": {
+              "type": "percentage",
+              "rate": "0.015",
+              "minimum": "1.00"
+            },
+            "internet": {
+              "type": "tiered",
+              "tiers": [
+                {
+                  "up_to": "200.00",
+                  "amount": "2.00"
+                },
+                {
+                  "up_to": null,
+                  "amount": "4.00"
+                }
+              ]
+            }
+          },
+          "default": {
+            "type": "fixed",
+            "amount": "0.00"
+          },
+          "promotion": {
+            "biller_key": "aquaco",
+            "starts_at": "2026-12-01T00:00:00+00:00",
+            "ends_at": "2026-12-31T23:59:59+00:00",
+            "fee": "0.00"
+          },
+          "commission": {
+            "rate": "0.40"
+          }
+        },
+        "limits": {
+          "single_payment": {
+            "minimum": "5.00",
+            "maximum": "10000.00"
+          },
+          "daily": {
+            "basic": "5000.00",
+            "verified": "30000.00"
+          }
+        }
+      }
+    },
+    {
+      "name": "Update limits with identical values",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/config/limits",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "single_payment": {
+          "minimum": "5.00",
+          "maximum": "10000.00"
+        },
+        "daily": {
+          "basic": "5000.00",
+          "verified": "30000.00"
+        }
+      }
+    },
+    {
+      "name": "Update invalid limits",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/config/limits",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": "single_payment.maximum must be at least single_payment.minimum"
+      }
+    },
+    {
+      "name": "Update fees with identical commission",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/config/fees",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "rules": {
+          "electroco": {
+            "type": "fixed",
+            "amount": "2.50"
+          },
+          "aquaco": {
+            "type": "fixed",
+            "amount": "2.50"
+          },
+          "topupnet": {
+            "type": "percentage",
+            "rate": "0.015",
+            "minimum": "1.00"
+          },
+          "internet": {
+            "type": "tiered",
+            "tiers": [
+              {
+                "up_to": "200.00",
+                "amount": "2.00"
+              },
+              {
+                "up_to": null,
+                "amount": "4.00"
+              }
+            ]
+          }
+        },
+        "default": {
+          "type": "fixed",
+          "amount": "0.00"
+        },
+        "promotion": {
+          "biller_key": "aquaco",
+          "starts_at": "2026-12-01T00:00:00+00:00",
+          "ends_at": "2026-12-31T23:59:59+00:00",
+          "fee": "0.00"
+        },
+        "commission": {
+          "rate": "0.40"
+        }
+      }
+    },
+    {
+      "name": "Update invalid fees",
+      "method": "PATCH",
+      "url": "http://localhost:8000/admin/config/fees",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": "commission_rate must be between 0 and 1"
+      }
+    },
+    {
+      "name": "Verify wallet, ledger and payment state",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+        "owner_type": "customer",
+        "owner_id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "total": "500.00",
+        "held": "0.00",
+        "available": "500.00"
+      },
+      "database_verification": {
+        "wallet": {
+          "id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+          "owner_type": "customer",
+          "owner_id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+          "total": "500.00",
+          "held": "0.00",
+          "available": "500.00"
+        },
+        "ledger_entries": [
+          {
+            "id": "09685abf-8490-4ab9-a857-d7f31f90e57f",
+            "entry_type": "top_up",
+            "amount": "500.00",
+            "payment_id": null,
+            "created_at": "2026-12-17T20:47:07.617727Z",
+            "description": "Wallet top-up"
+          },
+          {
+            "id": "cf7d677e-b2b6-4216-8101-10e0cbf80dd8",
+            "entry_type": "hold",
+            "amount": "102.50",
+            "payment_id": "3dbe64de-c690-434e-834e-f5927c4de296",
+            "created_at": "2026-12-17T20:47:08.087223Z",
+            "description": "Funds held"
+          },
+          {
+            "id": "91fc4621-99d8-4573-a53f-76bea6dddff3",
+            "entry_type": "capture",
+            "amount": "102.50",
+            "payment_id": "3dbe64de-c690-434e-834e-f5927c4de296",
+            "created_at": "2026-12-17T20:47:08.131375Z",
+            "description": "Funds captured"
+          },
+          {
+            "id": "1619e3b8-4a39-4e1e-9c24-9030fc7332f5",
+            "entry_type": "refund",
+            "amount": "102.50",
+            "payment_id": "3dbe64de-c690-434e-834e-f5927c4de296",
+            "created_at": "2026-12-17T20:47:08.592831Z",
+            "description": "Payment refund"
+          }
+        ],
+        "payment": {
+          "id": "3dbe64de-c690-434e-834e-f5927c4de296",
+          "reference": "PL-2A1DC064DEE2",
+          "state": "completed",
+          "amount": "100.00",
+          "fee": "2.50",
+          "biller_reference": "electro-v2-f5b260b1be8143378a9c619d41e2dfe5",
+          "reason": null
+        }
+      }
+    },
+    {
+      "name": "ElectroCo mock health",
+      "method": "GET",
+      "url": "http://mock-electroco:8000/health",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "name": "ElectroCo mock inquiry",
+      "method": "POST",
+      "url": "http://mock-electroco:8000/inquiries",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "amount": "350.00",
+        "reference": "electro-12345"
+      }
+    },
+    {
+      "name": "ElectroCo mock v1 payment",
+      "method": "POST",
+      "url": "http://mock-electroco:8000/payments",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "paid",
+        "reference": "electro-818f77efee8e4165be0c0f0bdc7a2e3d",
+        "message": "Payment completed"
+      }
+    },
+    {
+      "name": "ElectroCo mock v1 query",
+      "method": "GET",
+      "url": "http://mock-electroco:8000/payments/electro-818f77efee8e4165be0c0f0bdc7a2e3d",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "paid",
+        "reference": "electro-818f77efee8e4165be0c0f0bdc7a2e3d",
+        "message": "Payment completed"
+      }
+    },
+    {
+      "name": "ElectroCo mock v2 inquiry",
+      "method": "POST",
+      "url": "http://mock-electroco:8000/v2/inquiries",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "due_piasters": 35000,
+        "biller_txn_id": "electro-v2-12345",
+        "currency": "EGP"
+      }
+    },
+    {
+      "name": "ElectroCo mock v2 payment",
+      "method": "POST",
+      "url": "http://mock-electroco:8000/v2/payments",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "result": "paid",
+        "biller_txn_id": "electro-v2-ee464ef61f764699b92cdb861f6b17d4",
+        "message": "Payment audit-payment completed"
+      }
+    },
+    {
+      "name": "ElectroCo mock v2 query",
+      "method": "GET",
+      "url": "http://mock-electroco:8000/v2/payments/electro-v2-ee464ef61f764699b92cdb861f6b17d4",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "result": "paid",
+        "biller_txn_id": "electro-v2-ee464ef61f764699b92cdb861f6b17d4",
+        "message": "Payment audit-payment completed"
+      }
+    },
+    {
+      "name": "AquaCo mock health",
+      "method": "GET",
+      "url": "http://mock-aquaco:8000/health",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "name": "AquaCo mock SOAP inquiry",
+      "method": "POST",
+      "url": "http://mock-aquaco:8000/soap",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": "<Response><Status>success</Status><Amount>100.00</Amount><Reference>aqua-12345</Reference></Response>"
+    },
+    {
+      "name": "AquaCo mock SOAP payment",
+      "method": "POST",
+      "url": "http://mock-aquaco:8000/soap",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": "<Response><Status>paid</Status><Reference>aqua-5e0397b4b034400ea017b080f4a03abe</Reference><Message>Payment completed</Message></Response>"
+    },
+    {
+      "name": "AquaCo mock SOAP malformed XML",
+      "method": "POST",
+      "url": "http://mock-aquaco:8000/soap",
+      "status": "PASS",
+      "http_status": 400,
+      "expected": [
+        400
+      ],
+      "body": {
+        "detail": "Malformed XML request"
+      }
+    },
+    {
+      "name": "TopUpNet mock health",
+      "method": "GET",
+      "url": "http://mock-topupnet:8000/health",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "name": "TopUpNet mock inquiry",
+      "method": "POST",
+      "url": "http://mock-topupnet:8000/inquiries",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "amount": "25.00",
+        "reference": "topup-201000000000"
+      }
+    },
+    {
+      "name": "TopUpNet mock top-up",
+      "method": "POST",
+      "url": "http://mock-topupnet:8000/topups",
+      "status": "PASS",
+      "http_status": 202,
+      "expected": [
+        202
+      ],
+      "body": {
+        "status": "accepted",
+        "reference": "topup-e483213438664a18ba8144f43848783a",
+        "message": "Top-up accepted for asynchronous processing"
+      }
+    },
+    {
+      "name": "TopUpNet mock top-up query",
+      "method": "GET",
+      "url": "http://mock-topupnet:8000/topups/topup-e483213438664a18ba8144f43848783a",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "status": "completed",
+        "reference": "topup-e483213438664a18ba8144f43848783a",
+        "message": "Top-up completed"
+      }
+    },
+    {
+      "name": "Malformed JSON body",
+      "method": "POST",
+      "url": "http://localhost:8000/customers",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "string_type",
+            "loc": [
+              "body",
+              "verification_level"
+            ],
+            "msg": "Input should be a valid string",
+            "input": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "Invalid UUID on wallet",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/not-a-uuid",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "uuid_parsing",
+            "loc": [
+              "path",
+              "wallet_id"
+            ],
+            "msg": "Input should be a valid UUID, invalid character: found `n` at 0",
+            "input": "not-a-uuid",
+            "ctx": {
+              "error": "invalid character: found `n` at 0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Invalid UUID on customer",
+      "method": "GET",
+      "url": "http://localhost:8000/customers/not-a-uuid",
+      "status": "PASS",
+      "http_status": 422,
+      "expected": [
+        422
+      ],
+      "body": {
+        "detail": [
+          {
+            "type": "uuid_parsing",
+            "loc": [
+              "path",
+              "customer_id"
+            ],
+            "msg": "Input should be a valid UUID, invalid character: found `n` at 0",
+            "input": "not-a-uuid",
+            "ctx": {
+              "error": "invalid character: found `n` at 0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Invalid admin token",
+      "method": "GET",
+      "url": "http://localhost:8000/admin/config",
+      "status": "PASS",
+      "http_status": 401,
+      "expected": [
+        401
+      ],
+      "body": {
+        "detail": "Invalid administrator credentials"
+      }
+    },
+    {
+      "name": "SQL injection-style biller lookup",
+      "method": "GET",
+      "url": "http://localhost:8000/billers/electroco%27%20OR%201=1--",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Biller not found"
+      }
+    },
+    {
+      "name": "SQL injection-style inquiry key",
+      "method": "POST",
+      "url": "http://localhost:8000/inquiries",
+      "status": "PASS",
+      "http_status": 404,
+      "expected": [
+        404
+      ],
+      "body": {
+        "detail": "Biller not found"
+      }
+    },
+    {
+      "name": "Cross-resource wallet access without identity",
+      "method": "GET",
+      "url": "http://localhost:8000/wallets/86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+      "status": "PASS",
+      "http_status": 200,
+      "expected": [
+        200
+      ],
+      "body": {
+        "id": "86e1b8eb-16c4-4e06-9316-d190ba6a8d65",
+        "owner_type": "customer",
+        "owner_id": "c58d0524-3baa-46b3-9ba8-452946507ef8",
+        "total": "500.00",
+        "held": "0.00",
+        "available": "500.00"
+      }
+    }
+  ]
+}

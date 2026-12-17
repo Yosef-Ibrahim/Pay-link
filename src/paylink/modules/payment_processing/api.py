@@ -18,7 +18,7 @@ from paylink.auth import require_admin_token
 from paylink.database import get_db_session
 from paylink.deps import get_runtime
 from paylink.modules.accounts_wallet.models import LedgerEntryRecord, RefundRequestRecord
-from paylink.modules.accounts_wallet.service import WalletService
+from paylink.modules.accounts_wallet.service import WalletNotFound, WalletService
 from paylink.modules.biller_catalog.service import BillerCatalog, CatalogNotFound
 from paylink.modules.biller_integration.contracts import (
     InquiryRequest,
@@ -183,6 +183,8 @@ async def create_payment(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except (CustomerNotFound, ServiceNotAvailable) as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+    except WalletNotFound as error:
+        raise HTTPException(status_code=404, detail="Wallet not found") from error
     except (InvalidPaymentRequest, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 

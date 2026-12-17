@@ -213,6 +213,25 @@ def test_unknown_service_is_404(api: SimpleNamespace) -> None:
     assert response.status_code == 404
 
 
+def test_payment_without_wallet_returns_404_not_500(api: SimpleNamespace) -> None:
+    ids = _setup(api)
+    customer_id = api.client.post("/customers", json={}).json()["id"]
+    service_id = ids[2]
+
+    response = api.client.post(
+        "/payments",
+        json={
+            "customer_id": str(customer_id),
+            "service_id": str(service_id),
+            "amount": "100.00",
+            "customer_inputs": {"meter_number": "12345"},
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Wallet not found"}
+
+
 def test_callback_completes_once_and_ignores_the_repeat(api: SimpleNamespace) -> None:
     ids = _setup(api)
     api.adapter.result = PaymentResult(PaymentOutcome.ACCEPTED, "T-1")
