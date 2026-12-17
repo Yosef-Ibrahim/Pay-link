@@ -1,23 +1,29 @@
-"""Event-bus worker containers: Notifications and Reconciliation.
+"""Worker containers: Notifications, Reconciliation and Unknown re-query.
 
-Each consumer runs in its own container in Docker Compose. It reads the
-PostgreSQL outbox, calls the module handler and records the delivery.
+Each consumer runs in its own container in Docker Compose. The outbox workers
+read the PostgreSQL outbox, call the module handler and record the delivery.
+The re-query worker polls Unknown payments and calls the biller adapters at
+the configured offsets.
 
-Run: ``python -m paylink.worker notifications`` or
-``python -m paylink.worker reconciliation``.
+Run: ``python -m paylink.worker notifications``,
+``python -m paylink.worker reconciliation`` or
+``python -m paylink.worker requery``.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import logging
 import signal
 import threading
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from types import FrameType
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -26,15 +32,18 @@ from paylink.audit import record_audit
 from paylink.config import Config, get_config
 from paylink.database import SessionLocal
 from paylink.events import EventBus, PaymentUnknown, event_from_payload
+from paylink.modules.biller_integration.factory import BillerAdapterFactory
 from paylink.modules.notifications.senders import LoggingSender
 from paylink.modules.notifications.service import NotificationSender, NotificationService
 from paylink.modules.payment_processing.models import PaymentRecord
+from paylink.modules.payment_processing.requery import RequeryOutcome, RequeryService
 from paylink.modules.reconciliation.models import ReconciliationWatchRecord
-from paylink.outbox import EventDeliveryRecord, EventOutboxRecord, pending_events
+from paylink.outbox import EventDeliveryRecord, EventOutboxRecord, OutboxPublisher, pending_events
+from paylink.runtime import build_adapters
 
 logger = logging.getLogger(__name__)
 
-CONSUMERS = ("notifications", "reconciliation")
+CONSUMERS = ("notifications", "reconciliation", "requery")
 
 EventHandler = Callable[[Session, Any], None]
 
@@ -148,6 +157,61 @@ def run_loop(
             stopping.wait(poll_interval)
 
 
+def requery_tick(
+    session: Session,
+    *,
+    config: Config,
+    adapters: BillerAdapterFactory,
+    now: datetime | None = None,
+) -> list[RequeryOutcome]:
+    """Run one re-query pass for payments whose next offset is due."""
+
+    async def execute() -> list[RequeryOutcome]:
+        service = RequeryService(
+            session,
+            config=config,
+            adapters=adapters,
+            bus=OutboxPublisher(session),
+        )
+        return await service.run_due(now)
+
+    return asyncio.run(execute())
+
+
+def run_requery_loop(
+    session_factory: sessionmaker[Session],
+    *,
+    poll_interval: float,
+    stop: threading.Event | None = None,
+    config_loader: Callable[[], Config] | None = None,
+) -> None:
+    stopping = stop or threading.Event()
+    loader = config_loader or get_config
+    while not stopping.is_set():
+        outcomes: list[RequeryOutcome] = []
+        try:
+            config = loader()
+            timeout = float(config.integer("biller.live_timeout_seconds"))
+
+            async def execute() -> list[RequeryOutcome]:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    adapters = build_adapters(config, client)
+                    with session_factory() as session:
+                        service = RequeryService(
+                            session,
+                            config=config,
+                            adapters=adapters,
+                            bus=OutboxPublisher(session),
+                        )
+                        return await service.run_due()
+
+            outcomes = asyncio.run(execute())
+        except Exception:
+            logger.exception("Re-query tick failed; it will retry on the next poll")
+        if not outcomes:
+            stopping.wait(poll_interval)
+
+
 def _stop(signum: int, _frame: FrameType | None) -> None:
     raise KeyboardInterrupt(f"Signal {signum}")
 
@@ -159,20 +223,23 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
     config = get_config()
-    handler = build_handler(args.consumer, config)
     poll_interval = float(config.decimal("events.poll_interval_seconds"))
     batch_size = config.integer("events.batch_size")
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     logger.info("Worker %s started", args.consumer)
     try:
-        run_loop(
-            args.consumer,
-            SessionLocal,
-            handler,
-            poll_interval=poll_interval,
-            batch_size=batch_size,
-        )
+        if args.consumer == "requery":
+            run_requery_loop(SessionLocal, poll_interval=poll_interval)
+        else:
+            handler = build_handler(args.consumer, config)
+            run_loop(
+                args.consumer,
+                SessionLocal,
+                handler,
+                poll_interval=poll_interval,
+                batch_size=batch_size,
+            )
     except KeyboardInterrupt:
         logger.info("Worker %s stopped", args.consumer)
 

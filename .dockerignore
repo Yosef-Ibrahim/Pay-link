@@ -1,6 +1,6 @@
 .git
 .venv
-.venv313
+.venv*
 __pycache__
 .pytest_cache
 .ruff_cache

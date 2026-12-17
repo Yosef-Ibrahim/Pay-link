@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from collections import Counter
+from datetime import UTC, datetime, time, timedelta
+from datetime import date as Date
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from paylink.audit import AuditRecord, record_audit
 from paylink.auth import require_admin_token
 from paylink.database import get_db_session
 from paylink.deps import get_runtime
-from paylink.modules.accounts_wallet.models import RefundRequestRecord
+from paylink.modules.accounts_wallet.models import LedgerEntryRecord, RefundRequestRecord
 from paylink.modules.accounts_wallet.service import WalletService
 from paylink.modules.biller_catalog.service import BillerCatalog, CatalogNotFound
 from paylink.modules.biller_integration.contracts import (
@@ -44,6 +46,7 @@ payments_router = APIRouter(prefix="/payments", tags=["payments"])
 inquiry_router = APIRouter(prefix="/inquiries", tags=["inquiries"])
 callbacks_router = APIRouter(prefix="/billers", tags=["biller callbacks"])
 refund_admin_router = APIRouter(prefix="/admin/refund-requests", tags=["refunds"])
+reports_router = APIRouter(prefix="/admin/reports", tags=["reports"])
 
 CALLBACK_OUTCOMES = {
     "paid": PaymentOutcome.COMPLETED,
@@ -134,6 +137,18 @@ class RefundRequestResponse(BaseModel):
     payment_id: UUID
     reason: str
     status: str
+
+
+class DailyTotalsResponse(BaseModel):
+    date: Date
+    total_payments: int
+    completed_payments: int
+    failed_payments: int
+    unknown_payments: int
+    rejected_payments: int
+    fees_earned: Decimal
+    commissions_paid: Decimal
+    failures_by_biller: dict[str, int]
 
 
 def _payment_service(session: Session, runtime: Runtime) -> PaymentService:
@@ -336,4 +351,56 @@ async def inquire(
         service_fee=quote.service_fee,
         total=quote.total,
         biller_reference=result.biller_reference,
+    )
+
+
+@reports_router.get("/daily", response_model=DailyTotalsResponse)
+def daily_totals(
+    day: Date | None = Query(default=None, alias="date"),
+    _actor: str = Depends(require_admin_token),
+    session: Session = Depends(get_db_session),
+) -> DailyTotalsResponse:
+    report_day = day or datetime.now(UTC).date()
+    start = datetime.combine(report_day, time.min, tzinfo=UTC)
+    end = start + timedelta(days=1)
+    payments = list(
+        session.scalars(
+            select(PaymentRecord).where(
+                PaymentRecord.created_at >= start,
+                PaymentRecord.created_at < end,
+            )
+        )
+    )
+    states = [PaymentState(payment.state) for payment in payments]
+    failed_states = {PaymentState.FAILED, PaymentState.REFUNDED}
+    failures = Counter(
+        payment.biller_key
+        for payment, state in zip(payments, states, strict=True)
+        if state in failed_states
+    )
+    fees_earned = sum(
+        (
+            payment.fee
+            for payment, state in zip(payments, states, strict=True)
+            if state is PaymentState.COMPLETED
+        ),
+        Decimal("0.00"),
+    )
+    commissions = session.scalar(
+        select(func.coalesce(func.sum(LedgerEntryRecord.amount), 0)).where(
+            LedgerEntryRecord.entry_type == "commission",
+            LedgerEntryRecord.created_at >= start,
+            LedgerEntryRecord.created_at < end,
+        )
+    )
+    return DailyTotalsResponse(
+        date=report_day,
+        total_payments=len(payments),
+        completed_payments=states.count(PaymentState.COMPLETED),
+        failed_payments=sum(1 for state in states if state in failed_states),
+        unknown_payments=states.count(PaymentState.UNKNOWN),
+        rejected_payments=states.count(PaymentState.REJECTED),
+        fees_earned=fees_earned,
+        commissions_paid=Decimal(str(commissions or 0)),
+        failures_by_biller=dict(sorted(failures.items())),
     )

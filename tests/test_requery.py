@@ -163,3 +163,33 @@ def test_a_biller_error_during_requery_keeps_the_payment_unknown(
     assert payment.state == PaymentState.UNKNOWN
     balance = WalletService(session).balance(wallet_id)
     assert balance.held == Decimal("102.50")
+
+
+def test_requery_worker_is_a_registered_consumer() -> None:
+    from paylink.worker import CONSUMERS
+
+    assert "requery" in CONSUMERS
+
+
+def test_worker_requery_tick_resolves_a_due_unknown_payment(
+    session: Session, config: Config
+) -> None:
+    from paylink.modules.biller_integration.factory import BillerAdapterFactory
+    from paylink.worker import requery_tick
+
+    _, payment, wallet_id, _ = _unknown_payment(session, config, [])
+    adapter = SequenceAdapter(
+        PaymentResult(PaymentOutcome.UNKNOWN, None),
+        [PaymentResult(PaymentOutcome.COMPLETED, "E-1")],
+    )
+
+    outcomes = requery_tick(
+        session,
+        config=config,
+        adapters=BillerAdapterFactory({"electroco": adapter}),
+        now=NOW + ONE_MINUTE,
+    )
+
+    assert [outcome.state for outcome in outcomes] == [PaymentState.COMPLETED]
+    assert payment.state == PaymentState.COMPLETED
+    assert WalletService(session).balance(wallet_id).held == Decimal("0.00")

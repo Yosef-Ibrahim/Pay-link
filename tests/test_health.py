@@ -50,6 +50,11 @@ def test_openapi_documents_every_route() -> None:
         "/admin/billers/{adapter_key}/services",
         "/admin/services/{service_id}",
         "/admin/customers/{customer_id}/block",
+        "/admin/agents",
+        "/admin/agents/{agent_id}",
+        "/admin/config",
+        "/admin/config/fees",
+        "/admin/config/limits",
         "/customers",
         "/customers/{customer_id}",
         "/customers/{customer_id}/verification",
@@ -63,11 +68,12 @@ def test_openapi_documents_every_route() -> None:
         "/payments/{reference}/history",
         "/payments/{reference}/refund-requests",
         "/admin/refund-requests/{request_id}/review",
+        "/admin/reports/daily",
         "/admin/reconciliation/runs",
         "/admin/reconciliation/runs/{run_id}",
     }
     operations = sum(len(operations) for operations in paths.values())
-    assert operations >= 25
+    assert operations >= 30
 
 
 def test_swagger_ui_is_available() -> None:

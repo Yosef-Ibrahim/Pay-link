@@ -14,6 +14,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from paylink.audit import record_audit
@@ -187,6 +188,20 @@ class PaymentService:
         )
         self._session.add(payment)
         self._session.flush()
+        if new.idempotency_key:
+            try:
+                self._idempotency.remember(new.customer_id, new.idempotency_key, digest, payment.id)
+            except IntegrityError as exc:
+                self._session.rollback()
+                record = self._idempotency.find(new.customer_id, new.idempotency_key)
+                if record is None:
+                    raise exc
+                if record.request_hash != digest:
+                    raise IdempotencyConflict(
+                        "Idempotency key was already used with different data"
+                    ) from exc
+                stored = self._session.get(PaymentRecord, record.payment_id)
+                return self.view(stored, "Repeated request: original result returned")
 
         owner_type, owner_id = self._owner(new)
         wallet = self._wallets.wallet_for_owner(owner_type, owner_id)
@@ -201,8 +216,6 @@ class PaymentService:
             return self._reject(payment, customer, "Insufficient funds", 0, now)
 
         payment.state = next_state(PaymentState.INITIATED, PaymentEvent.FUNDS_HELD)
-        if new.idempotency_key:
-            self._idempotency.remember(new.customer_id, new.idempotency_key, digest, payment.id)
         self._session.commit()
 
         payment.state = next_state(PaymentState(payment.state), PaymentEvent.SENT_TO_BILLER)

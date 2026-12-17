@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from paylink.audit import record_audit
 from paylink.modules.biller_catalog.models import (
     BillerRecord,
     BillerServiceRecord,
@@ -62,6 +63,7 @@ class BillerCatalog:
     def create_biller(self, *, name: str, adapter_key: str) -> BillerRecord:
         biller = BillerRecord(name=name, adapter_key=adapter_key, active=True)
         self._session.add(biller)
+        record_audit(self._session, actor="admin", reason=f"Biller created: {adapter_key}")
         self._commit()
         return biller
 
@@ -77,6 +79,11 @@ class BillerCatalog:
             biller.name = name
         if active is not None:
             biller.active = active
+        record_audit(
+            self._session,
+            actor="admin",
+            reason=f"Biller updated: {adapter_key} name={biller.name} active={biller.active}",
+        )
         self._commit()
         return biller
 
@@ -102,6 +109,11 @@ class BillerCatalog:
         )
         biller.services.append(service)
         self._session.add(service)
+        record_audit(
+            self._session,
+            actor="admin",
+            reason=f"Service created: {adapter_key}/{name}",
+        )
         self._commit()
         return service
 
@@ -127,6 +139,11 @@ class BillerCatalog:
             service.active = active
         if service.minimum_amount < 0 or service.maximum_amount < service.minimum_amount:
             raise ValueError("Service amount range is invalid")
+        record_audit(
+            self._session,
+            actor="admin",
+            reason=f"Service updated: {service.id} active={service.active}",
+        )
         self._commit()
         return service
 

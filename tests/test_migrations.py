@@ -63,7 +63,18 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0004_event_bus"
+                == "0005_seed_catalog"
+            )
+            adapter_keys = {
+                row[0]
+                for row in connection.exec_driver_sql("SELECT adapter_key FROM billers").all()
+            }
+            assert {"electroco", "aquaco", "topupnet"} <= adapter_keys
+            assert (
+                connection.exec_driver_sql("SELECT COUNT(*) FROM biller_services").scalar_one() == 3
+            )
+            assert (
+                connection.exec_driver_sql("SELECT COUNT(*) FROM required_inputs").scalar_one() == 3
             )
 
         command.downgrade(config, "base")
@@ -83,7 +94,7 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0004_event_bus"
+                == "0005_seed_catalog"
             )
     finally:
         engine.dispose()
