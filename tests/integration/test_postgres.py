@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import URL
@@ -21,6 +22,8 @@ EXPECTED_SCHEMA_TABLES = {
     "event_deliveries",
     "event_outbox",
     "fee_rules",
+    "funding_sources",
+    "funding_transactions",
     "idempotency_records",
     "ledger_entries",
     "notifications",
@@ -40,6 +43,13 @@ def _alembic_config() -> Config:
     config = Config(str(repository_root / "alembic.ini"))
     config.set_main_option("script_location", str(repository_root / "migrations"))
     return config
+
+
+def _head_revision() -> str:
+    """The head the migrations actually declare, so a new revision cannot strand this test."""
+    head = ScriptDirectory.from_config(_alembic_config()).get_current_head()
+    assert head is not None
+    return head
 
 
 def test_postgres_connection_executes_query_and_closes_connection(postgres_engine) -> None:
@@ -62,7 +72,7 @@ def test_alembic_upgrade_history_and_current_on_postgres(postgres_engine) -> Non
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0005_seed_catalog"
+            == _head_revision()
         )
 
 
@@ -85,7 +95,7 @@ def test_alembic_downgrade_and_reupgrade_on_disposable_postgres(postgres_engine)
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0005_seed_catalog"
+            == _head_revision()
         )
 
 
