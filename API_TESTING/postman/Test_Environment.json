@@ -1,0 +1,51 @@
+{
+  "name": "PayLink Test Environment",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "enabled": true
+    },
+    {
+      "key": "admin_token",
+      "value": "replace-with-PAYLINK_ADMIN_TOKEN",
+      "enabled": true
+    },
+    {
+      "key": "customer_id",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "agent_id",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "wallet_id",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "service_id",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "payment_reference",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "biller_reference",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "electroco_v2_signature",
+      "value": "",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
