@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 
 import paylink.models  # noqa: F401  (registers every table on Base.metadata)
@@ -95,3 +97,11 @@ def readiness() -> dict[str, str]:
 
 
 __all__ = ["ErrorResponse", "app"]
+
+# The customer web app: static files only, mounted last so a page can never
+# take the place of an API route. Open http://127.0.0.1:8000/customer/
+app.mount(
+    "/customer",
+    StaticFiles(directory=Path(__file__).parent / "customer", html=True),
+    name="customer",
+)

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>PayLink · Customer wallet</title>
+<link rel="stylesheet" href="/customer/assets/customer.css">
+</head>
+<body>
+<div class="app" id="app" hidden>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span class="brand-text">
+        <strong>PayLink</strong>
+        <small>Customer wallet</small>
+      </span>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a class="nav-item" href="#/wallet" data-route="wallet">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5" width="15" height="10" rx="2.5"/><path d="M13 10h2.5"/></svg>
+        <span>Wallet</span>
+      </a>
+      <a class="nav-item" href="#/top-up" data-route="top-up">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v8.5"/><path d="M6.8 6.7 10 3.5l3.2 3.2"/><path d="M3.5 13.5v1.4a1.6 1.6 0 0 0 1.6 1.6h9.8a1.6 1.6 0 0 0 1.6-1.6v-1.4"/></svg>
+        <span>Top up</span>
+      </a>
+      <a class="nav-item" href="#/pay" data-route="pay">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 2.5h9v15l-2.2-1.6-2.3 1.6-2.2-1.6-2.3 1.6z"/><path d="M8 6.8h4M8 9.8h4"/></svg>
+        <span>Pay a bill</span>
+      </a>
+      <a class="nav-item" href="#/payments" data-route="payments">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+        <span>Payment status</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="api-state" id="api-state">
+        <span class="dot" id="api-dot"></span>
+        <span id="api-state-text">Checking API</span>
+      </div>
+      <p class="sidebar-note">EGP · times in UTC</p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1 id="page-title">Wallet</h1>
+        <p id="page-subtitle">Your balance and every movement</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-quiet btn-icon" id="refresh" type="button" title="Refresh this view" aria-label="Refresh this view">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5V7h-3.5"/></svg>
+        </button>
+        <span class="account-chip" id="account-chip" hidden>
+          <span class="dot"></span>
+          <span id="account-label">Signed in</span>
+        </span>
+        <button class="btn btn-ghost btn-sm" id="sign-out" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" role="alert" hidden></div>
+
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div class="toasts" id="toast-root" aria-live="polite" aria-atomic="false"></div>
+
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gate-form" autocomplete="off">
+    <div class="gate-head">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <div>
+        <h2>PayLink</h2>
+        <p>Pay your bills from your own wallet.</p>
+      </div>
+    </div>
+
+    <div class="auth-tabs" role="tablist" aria-label="Sign in or create an account">
+      <button class="auth-tab" id="tab-signin" type="button" role="tab" aria-selected="true" aria-controls="panel-signin">Sign in</button>
+      <button class="auth-tab" id="tab-register" type="button" role="tab" aria-selected="false" aria-controls="panel-register">Create account</button>
+    </div>
+
+    <div class="gate-panel" id="panel-signin" role="tabpanel" aria-labelledby="tab-signin">
+      <label class="field">
+        <span class="field-label">Name</span>
+        <input class="input" id="signin-name" name="name" placeholder="Ahmed Hassan" autocomplete="username">
+        <span class="field-hint">The name you registered with.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Password</span>
+        <input class="input" id="signin-password" name="password" type="password" autocomplete="current-password">
+      </label>
+      <button class="btn" id="signin-submit" type="submit">Sign in</button>
+    </div>
+
+    <div class="gate-panel" id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden>
+      <label class="field">
+        <span class="field-label">Name</span>
+        <input class="input" id="register-name" name="name" placeholder="Ahmed Hassan" autocomplete="name">
+        <span class="field-hint">Unique, 2 to 80 characters. You sign in with it.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Mobile</span>
+        <input class="input mono" id="register-mobile" name="mobile" inputmode="tel" placeholder="01012345678" autocomplete="tel">
+        <span class="field-hint">Egyptian mobile: 01 followed by 9 digits.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Password</span>
+        <input class="input" id="register-password" type="password" autocomplete="new-password">
+        <span class="field-hint">At least 8 characters, with an uppercase letter, a lowercase letter and a digit.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Confirm password</span>
+        <input class="input" id="register-confirm" type="password" autocomplete="new-password">
+      </label>
+      <button class="btn" id="register-submit" type="submit">Create my account</button>
+    </div>
+
+    <div class="gate-panel" id="account-ready" hidden>
+      <div class="account-box">
+        <span class="field-label">Your account</span>
+        <div class="account-value mono" id="new-account-id"></div>
+        <p class="field-hint">Your wallet is open and empty. Top it up to pay a bill.</p>
+      </div>
+      <button class="btn" id="account-continue" type="button">Continue to my wallet</button>
+    </div>
+
+    <p class="form-error" id="gate-error" role="alert" hidden></p>
+    <p class="gate-foot">A demo wallet on this machine. The money is mock.</p>
+  </form>
+</div>
+
+<script type="module" src="/customer/assets/app.js"></script>
+</body>
+</html>
