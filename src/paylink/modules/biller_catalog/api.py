@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
-from paylink.auth import require_admin_token
+from paylink.api_docs import error_responses
+from paylink.auth import Principal, get_current_user, require_admin
 from paylink.database import get_db_session
 from paylink.modules.biller_catalog.models import BillerRecord, BillerServiceRecord
 from paylink.modules.biller_catalog.service import (
@@ -16,35 +17,99 @@ from paylink.modules.biller_catalog.service import (
     CatalogNotFound,
 )
 
-router = APIRouter(prefix="/billers", tags=["biller catalog"])
-admin_router = APIRouter(prefix="/admin", tags=["biller catalog administration"])
+router = APIRouter(prefix="/billers", tags=["Billers"])
+admin_router = APIRouter(prefix="/admin", tags=["Admin"])
 
 
 class RequiredInputCreate(BaseModel):
-    field_name: str = Field(min_length=1, max_length=120)
-    data_type: str = Field(min_length=1, max_length=32)
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"field_name": "meter_number", "data_type": "string"}]}
+    )
+    field_name: str = Field(
+        min_length=1,
+        max_length=120,
+        description="Input key the payment must include.",
+        examples=["meter_number"],
+    )
+    data_type: str = Field(
+        min_length=1,
+        max_length=32,
+        description="Value type label, for example string or number.",
+        examples=["string"],
+    )
 
 
 class RequiredInputResponse(RequiredInputCreate):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+                    "field_name": "meter_number",
+                    "data_type": "string",
+                }
+            ]
+        },
+    )
+    id: UUID = Field(description="Required input identifier.")
 
 
 class BillerCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    adapter_key: str = Field(min_length=1, max_length=80, pattern=r"^[a-z][a-z0-9_-]*$")
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"name": "ElectroCo", "adapter_key": "electroco"}]}
+    )
+    name: str = Field(
+        min_length=1, max_length=120, description="Biller display name.", examples=["ElectroCo"]
+    )
+    adapter_key: str = Field(
+        min_length=1,
+        max_length=80,
+        pattern=r"^[a-z][a-z0-9_-]*$",
+        description="Stable lower-case key used in routes and config.",
+        examples=["electroco"],
+    )
 
 
 class BillerUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    active: bool | None = None
+    model_config = ConfigDict(json_schema_extra={"examples": [{"active": False}]})
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="New biller display name.",
+        examples=["ElectroCo"],
+    )
+    active: bool | None = Field(
+        default=None, description="Enable or disable the biller in the public catalog."
+    )
 
 
 class ServiceCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    minimum_amount: Decimal
-    maximum_amount: Decimal
-    required_inputs: list[RequiredInputCreate] = Field(default_factory=list)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "name": "Electricity",
+                    "minimum_amount": "5.00",
+                    "maximum_amount": "10000.00",
+                    "required_inputs": [{"field_name": "meter_number", "data_type": "string"}],
+                }
+            ]
+        }
+    )
+    name: str = Field(
+        min_length=1, max_length=120, description="Service display name.", examples=["Electricity"]
+    )
+    minimum_amount: Decimal = Field(description="Minimum bill amount in EGP.", examples=["5.00"])
+    maximum_amount: Decimal = Field(
+        description="Maximum bill amount in EGP.", examples=["10000.00"]
+    )
+    required_inputs: list[RequiredInputCreate] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Customer inputs that every payment for this service must include.",
+    )
 
     @field_validator("minimum_amount", "maximum_amount")
     @classmethod
@@ -64,10 +129,19 @@ class ServiceCreate(BaseModel):
 
 
 class ServiceUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    minimum_amount: Decimal | None = None
-    maximum_amount: Decimal | None = None
-    active: bool | None = None
+    model_config = ConfigDict(json_schema_extra={"examples": [{"active": False}]})
+    name: str | None = Field(
+        default=None, min_length=1, max_length=120, description="New service name."
+    )
+    minimum_amount: Decimal | None = Field(
+        default=None, description="New minimum amount in EGP.", examples=["5.00"]
+    )
+    maximum_amount: Decimal | None = Field(
+        default=None, description="New maximum amount in EGP.", examples=["10000.00"]
+    )
+    active: bool | None = Field(
+        default=None, description="Enable or disable the service in the public catalog."
+    )
 
     @field_validator("minimum_amount", "maximum_amount")
     @classmethod
@@ -78,22 +152,68 @@ class ServiceUpdate(BaseModel):
 
 
 class ServiceResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    name: str
-    minimum_amount: Decimal
-    maximum_amount: Decimal
-    active: bool
-    required_inputs: list[RequiredInputResponse]
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+                    "name": "Electricity",
+                    "minimum_amount": "5.00",
+                    "maximum_amount": "10000.00",
+                    "active": True,
+                    "required_inputs": [
+                        {
+                            "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+                            "field_name": "meter_number",
+                            "data_type": "string",
+                        }
+                    ],
+                }
+            ]
+        },
+    )
+    id: UUID = Field(description="Service identifier.")
+    name: str = Field(description="Service display name.", examples=["Electricity"])
+    minimum_amount: Decimal = Field(description="Minimum bill amount in EGP.", examples=["5.00"])
+    maximum_amount: Decimal = Field(
+        description="Maximum bill amount in EGP.", examples=["10000.00"]
+    )
+    active: bool = Field(description="Whether the service is listed publicly.", examples=[True])
+    required_inputs: list[RequiredInputResponse] = Field(
+        description="Inputs every payment for this service must include."
+    )
 
 
 class BillerResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    name: str
-    adapter_key: str
-    active: bool
-    services: list[ServiceResponse]
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a",
+                    "name": "ElectroCo",
+                    "adapter_key": "electroco",
+                    "active": True,
+                    "services": [
+                        {
+                            "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+                            "name": "Electricity",
+                            "minimum_amount": "5.00",
+                            "maximum_amount": "10000.00",
+                            "active": True,
+                            "required_inputs": [],
+                        }
+                    ],
+                }
+            ]
+        },
+    )
+    id: UUID = Field(description="Biller identifier.")
+    name: str = Field(description="Biller display name.", examples=["ElectroCo"])
+    adapter_key: str = Field(description="Stable adapter key.", examples=["electroco"])
+    active: bool = Field(description="Whether the biller is active.", examples=[True])
+    services: list[ServiceResponse] = Field(description="Active services for this biller.")
 
 
 def get_catalog(session: Session = Depends(get_db_session)) -> Iterator[BillerCatalog]:
@@ -108,23 +228,61 @@ def _handle_catalog_error(error: Exception) -> None:
     raise error
 
 
-@router.get("", response_model=list[BillerResponse])
-def list_billers(catalog: BillerCatalog = Depends(get_catalog)) -> list[BillerRecord]:
+@router.get(
+    "",
+    response_model=list[BillerResponse],
+    summary="List active billers",
+    description=(
+        "Protected endpoint for any authenticated user. Lists active billers with their "
+        "active services and required inputs."
+    ),
+    operation_id="list_billers",
+    responses=error_responses(401),
+)
+def list_billers(
+    _principal: Principal = Depends(get_current_user),
+    catalog: BillerCatalog = Depends(get_catalog),
+) -> list[BillerRecord]:
     return catalog.list_active()
 
 
-@router.get("/{adapter_key}", response_model=BillerResponse)
-def get_biller(adapter_key: str, catalog: BillerCatalog = Depends(get_catalog)) -> BillerRecord:
+@router.get(
+    "/{adapter_key}",
+    response_model=BillerResponse,
+    summary="Read one active biller",
+    description=(
+        "Protected endpoint for any authenticated user. Returns an active biller, its "
+        "active services and required inputs. Disabled billers return 404."
+    ),
+    operation_id="get_biller",
+    responses=error_responses(401, 404),
+)
+def get_biller(
+    adapter_key: str,
+    _principal: Principal = Depends(get_current_user),
+    catalog: BillerCatalog = Depends(get_catalog),
+) -> BillerRecord:
     try:
         return catalog.get_active(adapter_key)
     except CatalogNotFound as error:
         _handle_catalog_error(error)
 
 
-@admin_router.post("/billers", response_model=BillerResponse, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "/billers",
+    response_model=BillerResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="[Admin only] Create a biller",
+    description=(
+        "Admin-only endpoint. Adds a biller to the catalog. Duplicate names or adapter "
+        "keys return 409. Writes an audit record."
+    ),
+    operation_id="admin_create_biller",
+    responses=error_responses(401, 403, 409, 422),
+)
 def create_biller(
     request: BillerCreate,
-    _actor: str = Depends(require_admin_token),
+    _principal: Principal = Depends(require_admin),
     catalog: BillerCatalog = Depends(get_catalog),
 ) -> BillerRecord:
     try:
@@ -133,11 +291,21 @@ def create_biller(
         _handle_catalog_error(error)
 
 
-@admin_router.patch("/billers/{adapter_key}", response_model=BillerResponse)
+@admin_router.patch(
+    "/billers/{adapter_key}",
+    response_model=BillerResponse,
+    summary="[Admin only] Update a biller",
+    description=(
+        "Admin-only endpoint. Changes a biller name or active flag. Disabling hides the "
+        "biller from the public catalog. Writes an audit record."
+    ),
+    operation_id="admin_update_biller",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 def update_biller(
     adapter_key: str,
     request: BillerUpdate,
-    _actor: str = Depends(require_admin_token),
+    _principal: Principal = Depends(require_admin),
     catalog: BillerCatalog = Depends(get_catalog),
 ) -> BillerRecord:
     try:
@@ -150,11 +318,18 @@ def update_biller(
     "/billers/{adapter_key}/services",
     response_model=ServiceResponse,
     status_code=status.HTTP_201_CREATED,
+    summary="[Admin only] Add a service to a biller",
+    description=(
+        "Admin-only endpoint. Creates a biller service with amount limits and required "
+        "inputs. Duplicate service names return 409. Writes an audit record."
+    ),
+    operation_id="admin_create_service",
+    responses=error_responses(401, 403, 404, 409, 422),
 )
 def create_service(
     adapter_key: str,
     request: ServiceCreate,
-    _actor: str = Depends(require_admin_token),
+    _principal: Principal = Depends(require_admin),
     catalog: BillerCatalog = Depends(get_catalog),
 ) -> BillerServiceRecord:
     try:
@@ -172,11 +347,21 @@ def create_service(
         _handle_catalog_error(error)
 
 
-@admin_router.patch("/services/{service_id}", response_model=ServiceResponse)
+@admin_router.patch(
+    "/services/{service_id}",
+    response_model=ServiceResponse,
+    summary="[Admin only] Update a biller service",
+    description=(
+        "Admin-only endpoint. Changes service name, amount limits or active flag. "
+        "Invalid ranges return 422. Writes an audit record."
+    ),
+    operation_id="admin_update_service",
+    responses=error_responses(401, 403, 404, 422),
+)
 def update_service(
     service_id: UUID,
     request: ServiceUpdate,
-    _actor: str = Depends(require_admin_token),
+    _principal: Principal = Depends(require_admin),
     catalog: BillerCatalog = Depends(get_catalog),
 ) -> BillerServiceRecord:
     try:

@@ -40,6 +40,8 @@ def test_openapi_documents_every_route() -> None:
     assert response.status_code == 200
     paths = response.json()["paths"]
     assert set(paths) == {
+        "/auth/register",
+        "/auth/login",
         "/health",
         "/ready",
         "/billers",

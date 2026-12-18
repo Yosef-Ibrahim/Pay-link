@@ -1,0 +1,20 @@
+auth:
+  role: "basic"
+  admin_role: "admin"
+  token_ttl_minutes: 60
+  name:
+    min_length: 2
+    max_length: 80
+  mobile:
+    pattern: "^01[0125][0-9]{8}$"
+    max_length: 20
+  password:
+    min_length: 8
+    max_length: 128
+    require_uppercase: true
+    require_lowercase: true
+    require_digit: true
+    require_symbol: false
+  lockout:
+    max_attempts: 5
+    lock_minutes: 15

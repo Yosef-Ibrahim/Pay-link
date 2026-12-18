@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,17 +15,18 @@ from sqlalchemy.pool import StaticPool
 import paylink.models  # noqa: F401  (registers every table)
 from paylink import deps
 from paylink.audit import AuditRecord
+from paylink.auth import make_principal_token
 from paylink.config import clear_config_cache, get_config
 from paylink.database import Base, get_db_session
 from paylink.main import app
 from paylink.modules.fees_commissions.engine import FeeEngine
 from paylink.modules.payment_processing.fraud import FraudChain, PaymentContext
 
-ADMIN_TOKEN = "test-admin-token"
+ADMIN_ID = UUID("00000000-0000-0000-0000-0000000000ad")
 
 
 def _admin() -> dict[str, str]:
-    return {"X-Admin-Token": ADMIN_TOKEN}
+    return {"Authorization": "Bearer " + make_principal_token(ADMIN_ID, "admin")}
 
 
 @pytest.fixture
@@ -36,7 +38,6 @@ def admin_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Simpl
     for path in source.glob("*.yaml"):
         (target / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setenv("PAYLINK_CONFIG_DIR", str(target))
-    monkeypatch.setenv("PAYLINK_ADMIN_TOKEN", ADMIN_TOKEN)
     clear_config_cache()
     deps.reset_runtime()
     engine = create_engine(

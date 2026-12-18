@@ -1,0 +1,26 @@
+app:
+  title: "PayLink API"
+  version: "0.4.0"
+  description: |
+    PayLink is a bill-payment and digital-wallet backend for Egyptian utility bills
+    (electricity, water, mobile top-up and internet). It keeps a ledger for every
+    wallet, holds funds before a biller call, and reconciles results with settlement files.
+
+    **Authentication:** register with `POST /auth/register`, then log in with
+    `POST /auth/login`. Send the returned token as `Authorization: Bearer <token>`.
+    In Swagger UI, click **Authorize** and enter your account name in the username field
+    and your password in the password field. Admin accounts use the same login endpoint.
+
+    **Idempotency:** send a unique `Idempotency-Key` header on `POST /payments`.
+    Repeating the same key with the same request returns the original payment.
+    Reusing the key with different data returns HTTP 409.
+  contact:
+    name: "PayLink Team"
+    email: "paylink@example.com"
+    url: "https://github.com/PayLink"
+docs:
+  enabled: true
+  swagger_url: "/docs"
+  redoc_url: "/redoc"
+  openapi_url: "/openapi.json"
+  export_path: "docs/openapi.json"

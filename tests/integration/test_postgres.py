@@ -23,6 +23,7 @@ EXPECTED_SCHEMA_TABLES = {
     "fee_rules",
     "idempotency_records",
     "ledger_entries",
+    "login_attempts",
     "notifications",
     "payment_attempts",
     "payments",
@@ -31,6 +32,7 @@ EXPECTED_SCHEMA_TABLES = {
     "refund_requests",
     "required_inputs",
     "settlement_runs",
+    "users",
     "wallets",
 }
 
@@ -62,7 +64,7 @@ def test_alembic_upgrade_history_and_current_on_postgres(postgres_engine) -> Non
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0006_limits_refund"
+            == "0007_auth"
         )
 
 
@@ -85,7 +87,7 @@ def test_alembic_downgrade_and_reupgrade_on_disposable_postgres(postgres_engine)
     with postgres_engine.connect() as connection:
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0006_limits_refund"
+            == "0007_auth"
         )
 
 
