@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<title>PayLink · Operations console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234338ca'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='17' font-weight='700' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/console.css">
+</head>
+<body>
+
+<!-- ------------------------------------------------------------- sign in -->
+<div class="login" id="login" hidden>
+  <form class="login-card" id="login-form" autocomplete="on">
+    <div class="login-brand">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span class="brand-text">
+        <strong>PayLink</strong>
+        <small>Operations console</small>
+      </span>
+    </div>
+    <h1>Sign in</h1>
+    <p class="login-sub">Use the admin account from <code>.env</code> (ADMIN_NAME / ADMIN_PASSWORD).</p>
+
+    <div class="stack" style="margin-top:20px;gap:12px">
+      <label class="field">
+        <span>Account name</span>
+        <input type="text" name="name" autocomplete="username" spellcheck="false" placeholder="admin">
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" name="password" autocomplete="current-password" placeholder="••••••••">
+      </label>
+      <div class="banner" id="login-error" hidden></div>
+      <button class="btn btn-primary" type="submit" id="login-submit" style="height:36px;justify-content:center">Sign in</button>
+    </div>
+
+    <p class="login-foot">
+      The token stays in this tab only. Every screen in the console is read-only;
+      the actions it offers (blocking a customer, reviewing a refund, topping up a
+      wallet) call the same API routes the rest of PayLink uses.
+    </p>
+  </form>
+</div>
+
+<!-- ---------------------------------------------------------------- shell -->
+<div class="app" id="app" hidden>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span class="brand-text">
+        <strong>PayLink</strong>
+        <small>Operations console</small>
+      </span>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+
+    <div class="sidebar-foot">
+      <div class="api-state">
+        <span class="dot" id="api-dot"></span>
+        <span id="api-state-text">Checking API</span>
+      </div>
+      <p class="sidebar-note">EGP · all times UTC</p>
+      <div class="side-user">
+        <span class="avatar" id="avatar">A</span>
+        <span class="who">
+          <strong id="who-name">admin</strong>
+          <span id="who-role">admin account</span>
+        </span>
+        <button type="button" id="sign-out" title="Sign out">Sign out</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1 id="page-title">Overview</h1>
+        <p id="page-subtitle">Live state of customers, money, payments and workers</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="/customer/" target="_blank" rel="noopener">Customer app</a>
+        <a class="btn" href="/docs" target="_blank" rel="noopener">API docs</a>
+        <button class="btn btn-icon" type="button" id="refresh" title="Refresh this screen" aria-label="Refresh this screen">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5V7h-3.5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="view" id="view"></main>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>

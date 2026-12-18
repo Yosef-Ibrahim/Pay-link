@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 
 import paylink.models  # noqa: F401  (registers every table on Base.metadata)
+from paylink.admin_console import console_router
 from paylink.api_docs import (
     ErrorResponse,
     build_app_kwargs,
@@ -58,6 +59,7 @@ app.include_router(callbacks_router)
 app.include_router(refund_admin_router)
 app.include_router(reports_router)
 app.include_router(reconciliation_router)
+app.include_router(console_router)
 
 
 @app.get(
@@ -98,10 +100,22 @@ def readiness() -> dict[str, str]:
 
 __all__ = ["ErrorResponse", "app"]
 
-# The customer web app: static files only, mounted last so a page can never
-# take the place of an API route. Open http://127.0.0.1:8000/customer/
+# The two web apps are static files only, mounted after every API route so a
+# page can never take the place of an API route.
+#
+#   http://127.0.0.1:8000/          -> the admin / operations console
+#   http://127.0.0.1:8000/customer/ -> the customer wallet app
+#
+# The console is mounted on "/" last, so it only answers paths no route and no
+# other mount already claimed.
 app.mount(
     "/customer",
     StaticFiles(directory=Path(__file__).parent / "customer", html=True),
     name="customer",
 )
+app.mount(
+    "/",
+    StaticFiles(directory=Path(__file__).parent / "admin", html=True),
+    name="admin",
+)
+
