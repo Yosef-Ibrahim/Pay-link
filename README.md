@@ -72,6 +72,31 @@ workers (read-only), so admin changes persist on the host.
 file atomically and audit the change. A fingerprint check reloads the config
 and rebuilds the runtime without restarting the containers (FR-24).
 
+## Authentication and transaction ownership
+
+Production customer and agent APIs use HMAC-SHA256 bearer tokens signed by
+`PAYLINK_CUSTOMER_TOKEN_SECRET`. A token payload contains `sub`, `role`, and
+`exp`. Customer routes verify that `sub` matches the customer or wallet owner;
+agent refunds verify that the agent owns or is linked to the transaction.
+
+When `PAYLINK_CUSTOMER_TOKEN_SECRET` is unset, the course-demo mode remains
+open for backward compatibility. This is not a production authentication mode.
+Set a strong secret before exposing the API publicly.
+
+## Exact limits and counting rules
+
+- Single payment: 5.00 EGP minimum and 10,000.00 EGP maximum, inclusive.
+- Basic account daily limit: 5,000.00 EGP.
+- Verified account daily limit: 30,000.00 EGP.
+- Daily limits use the UTC calendar day.
+- Daily totals include submitted, pending, completed, failed, unknown and
+  refunded payment amounts. Rejected payments are excluded.
+- Refunded payments keep their original amount in the daily total; partial
+  refunds do not reduce the original amount.
+- Velocity uses a rolling 60-second UTC window. Every payment submission that
+  reaches initial payload validation counts; more than five submissions in the
+  window triggers the 10-minute account block.
+
 ## Mock biller controls
 
 The three mock servers accept environment variables for demos and failure

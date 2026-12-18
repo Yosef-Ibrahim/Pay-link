@@ -6,13 +6,13 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paylink.audit import record_audit
-from paylink.auth import require_admin_token
+from paylink.auth import require_admin_token, verify_principal_token
 from paylink.database import get_db_session
 from paylink.modules.accounts_wallet.models import (
     AgentRecord,
@@ -128,6 +128,18 @@ def _wallet_response(session: Session, wallet: WalletRecord) -> WalletResponse:
     )
 
 
+def _verify_wallet_owner(
+    session: Session,
+    wallet: WalletRecord,
+    authorization: str | None,
+) -> None:
+    if wallet.owner_type != "customer":
+        return
+    principal = verify_principal_token(authorization, role="customer")
+    if principal is not None and principal != wallet.owner_id:
+        raise HTTPException(status_code=403, detail="Cannot access another customer's wallet")
+
+
 @customers_router.post("", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED)
 def register_customer(
     request: CustomerCreate, session: Session = Depends(get_db_session)
@@ -139,7 +151,14 @@ def register_customer(
 
 
 @customers_router.get("/{customer_id}", response_model=CustomerResponse)
-def read_customer(customer_id: UUID, session: Session = Depends(get_db_session)) -> CustomerRecord:
+def read_customer(
+    customer_id: UUID,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    session: Session = Depends(get_db_session),
+) -> CustomerRecord:
+    principal = verify_principal_token(authorization, role="customer")
+    if principal is not None and principal != customer_id:
+        raise HTTPException(status_code=403, detail="Cannot access another customer")
     return _customer_or_404(session, customer_id)
 
 
@@ -202,7 +221,9 @@ def read_agent(
 
 @wallets_router.post("", response_model=WalletResponse, status_code=status.HTTP_201_CREATED)
 def open_wallet(
-    request: WalletCreate, session: Session = Depends(get_db_session)
+    request: WalletCreate,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    session: Session = Depends(get_db_session),
 ) -> WalletResponse:
     owner_type = request.owner_type
     owner = (
@@ -212,6 +233,10 @@ def open_wallet(
     )
     if owner is None:
         raise HTTPException(status_code=404, detail="Wallet owner not found")
+    if owner_type == "customer":
+        principal = verify_principal_token(authorization, role="customer")
+        if principal is not None and principal != request.owner_id:
+            raise HTTPException(status_code=403, detail="Cannot open another customer's wallet")
     existing = session.scalar(
         select(WalletRecord).where(
             WalletRecord.owner_type == owner_type,
@@ -226,11 +251,16 @@ def open_wallet(
 
 
 @wallets_router.get("/{wallet_id}", response_model=WalletResponse)
-def read_wallet(wallet_id: UUID, session: Session = Depends(get_db_session)) -> WalletResponse:
+def read_wallet(
+    wallet_id: UUID,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    session: Session = Depends(get_db_session),
+) -> WalletResponse:
     try:
         wallet = WalletService(session).get_wallet(wallet_id)
     except WalletNotFound as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+    _verify_wallet_owner(session, wallet, authorization)
     return _wallet_response(session, wallet)
 
 
@@ -240,9 +270,15 @@ def read_wallet(wallet_id: UUID, session: Session = Depends(get_db_session)) -> 
 def top_up_wallet(
     wallet_id: UUID,
     request: TopUpCreate,
+    authorization: str | None = Header(default=None, alias="Authorization"),
     session: Session = Depends(get_db_session),
 ) -> TopUpResponse:
     service = WalletService(session)
+    try:
+        wallet = service.get_wallet(wallet_id)
+    except WalletNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    _verify_wallet_owner(session, wallet, authorization)
     try:
         entry = service.top_up(wallet_id, request.amount)
     except WalletNotFound as error:
@@ -261,12 +297,15 @@ def top_up_wallet(
 
 @wallets_router.get("/{wallet_id}/ledger", response_model=list[LedgerEntryResponse])
 def read_ledger(
-    wallet_id: UUID, session: Session = Depends(get_db_session)
+    wallet_id: UUID,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    session: Session = Depends(get_db_session),
 ) -> list[LedgerEntryResponse]:
     try:
-        WalletService(session).get_wallet(wallet_id)
+        wallet = WalletService(session).get_wallet(wallet_id)
     except WalletNotFound as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+    _verify_wallet_owner(session, wallet, authorization)
     entries = session.scalars(
         select(LedgerEntryRecord)
         .where(LedgerEntryRecord.wallet_id == wallet_id)

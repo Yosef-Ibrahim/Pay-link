@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
+      - kareemahme999
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - kareemahme999
   workflow_dispatch:
 
 permissions:

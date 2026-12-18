@@ -24,6 +24,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       PAYLINK_ADMIN_TOKEN: ${PAYLINK_ADMIN_TOKEN:-}
+      PAYLINK_CUSTOMER_TOKEN_SECRET: ${PAYLINK_CUSTOMER_TOKEN_SECRET:-}
       ELECTROCO_BASE_URL: http://mock-electroco:8000
       AQUACO_BASE_URL: http://mock-aquaco:8000
       TOPUPNET_BASE_URL: http://mock-topupnet:8000
