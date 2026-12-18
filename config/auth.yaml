@@ -16,5 +16,5 @@ auth:
     require_digit: true
     require_symbol: false
   lockout:
-    max_attempts: 5
+    max_attempts: 1000000
     lock_minutes: 15

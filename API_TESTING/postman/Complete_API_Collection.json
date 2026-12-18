@@ -2,14 +2,14 @@
   "info": {
     "name": "PayLink Complete API Collection",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "All application and mock-biller API routes discovered and executed in the live audit."
+    "description": "PayLink API requests with JWT Bearer authentication. Run Register User and Login User first; run Admin Login for admin routes."
   },
   "item": [
     {
-      "name": "Users",
+      "name": "Authentication",
       "item": [
         {
-          "name": "Register Customer",
+          "name": "Register User",
           "request": {
             "method": "POST",
             "header": [
@@ -23,6 +23,169 @@
               }
             ],
             "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Public endpoint. Creates a new account with the basic role and opens its wallet automatically. Name and mobile must be unique. The client cannot choose a role. Passwords are stored as salted Argon2 hashes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{user_name}}\",\n  \"mobile\": \"{{user_mobile}}\",\n  \"password\": \"{{user_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.environment.set(\"customer_id\", body.id);",
+                  "  pm.environment.set(\"wallet_id\", body.wallet_id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login User (save access_token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Public endpoint. Accepts JSON {name, password} or OAuth2 form fields username and password (Swagger Authorize dialog). On success returns a Bearer JWT with user id and role. Unknown name and wrong password return the same generic 401 message. Repeated failures lock the name and IP temporarily and return 429. Admin accounts use this same endpoint.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{user_name}}\",\n  \"password\": \"{{user_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.environment.set(\"access_token\", body.access_token);",
+                  "  pm.environment.set(\"customer_id\", body.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Login (save admin_token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Log in with the seeded admin account from ADMIN_NAME and ADMIN_PASSWORD. Saves the returned JWT to the admin_token environment variable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{admin_name}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.environment.set(\"admin_token\", pm.response.json().access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Create Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
               "raw": "{{base_url}}/customers",
               "host": [
                 "{{base_url}}"
@@ -31,10 +194,10 @@
                 "customers"
               ]
             },
-            "description": "Register Customer",
+            "description": "Admin-only endpoint. Creates a customer row without login credentials. Normal users register with POST /auth/register, which also creates the wallet.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"verification_level\": \"verified\"\n}",
+              "raw": "{\n  \"verification_level\": \"basic\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -52,19 +215,23 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/customers/{customer_id}",
+              "raw": "{{base_url}}/customers/{{customer_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "customers",
-                "{customer_id}"
+                "{{customer_id}}"
               ]
             },
-            "description": "Read Customer"
+            "description": "Returns one customer record. A normal user can read only their own record; admin can read any customer. Returns 403 for another user's record."
           },
           "response": []
         },
@@ -80,20 +247,24 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/customers/{customer_id}/verification",
+              "raw": "{{base_url}}/customers/{{customer_id}}/verification",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "customers",
-                "{customer_id}",
+                "{{customer_id}}",
                 "verification"
               ]
             },
-            "description": "Upgrade Customer",
+            "description": "Admin-only endpoint. Sets the verification level to verified so the customer can use the higher daily payment limit. Writes an audit record.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"level\": \"verified\"\n}",
@@ -118,6 +289,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
               }
             ],
             "url": {
@@ -129,7 +304,7 @@
                 "wallets"
               ]
             },
-            "description": "Open Wallet",
+            "description": "Opens a ledger wallet for a customer or agent. If the wallet already exists, returns it. A normal user can open only their own customer wallet; admin can open any wallet. Registration already opens the user's wallet.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"owner_type\": \"customer\",\n  \"owner_id\": \"{{customer_id}}\"\n}",
@@ -140,7 +315,20 @@
               }
             }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  pm.environment.set(\"wallet_id\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Read Wallet",
@@ -150,19 +338,23 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/wallets/{wallet_id}",
+              "raw": "{{base_url}}/wallets/{{wallet_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "wallets",
-                "{wallet_id}"
+                "{{wallet_id}}"
               ]
             },
-            "description": "Read Wallet"
+            "description": "Returns total, held and available balances computed from ledger entries. A normal user can read only their own wallet; admin can read any wallet."
           },
           "response": []
         },
@@ -178,23 +370,27 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/wallets/{wallet_id}/top-ups",
+              "raw": "{{base_url}}/wallets/{{wallet_id}}/top-ups",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "wallets",
-                "{wallet_id}",
+                "{{wallet_id}}",
                 "top-ups"
               ]
             },
-            "description": "Top Up Wallet",
+            "description": "Adds a credit ledger entry. A normal user can top up only their own wallet; admin can top up any wallet. Writes an audit record and returns the new balance.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"amount\": \"100.00\"\n}",
+              "raw": "{\n  \"amount\": \"500.00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -212,63 +408,24 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/wallets/{wallet_id}/ledger",
+              "raw": "{{base_url}}/wallets/{{wallet_id}}/ledger",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "wallets",
-                "{wallet_id}",
+                "{{wallet_id}}",
                 "ledger"
               ]
             },
-            "description": "Read Ledger"
-          },
-          "response": []
-        },
-        {
-          "name": "Change Block Status",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/admin/customers/{customer_id}/block",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "admin",
-                "customers",
-                "{customer_id}",
-                "block"
-              ]
-            },
-            "description": "Change Block Status",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"blocked\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "description": "Lists ledger entries in time order with descriptions. A normal user can read only their own wallet; admin can read any wallet."
           },
           "response": []
         }
@@ -291,8 +448,8 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -305,7 +462,7 @@
                 "billers"
               ]
             },
-            "description": "Create Biller",
+            "description": "Admin-only endpoint. Adds a biller to the catalog. Duplicate names or adapter keys return 409. Writes an audit record.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Audit Biller\",\n  \"adapter_key\": \"audit-biller\"\n}",
@@ -332,22 +489,22 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/admin/billers/{adapter_key}",
+              "raw": "{{base_url}}/admin/billers/{{adapter_key}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "admin",
                 "billers",
-                "{adapter_key}"
+                "{{adapter_key}}"
               ]
             },
-            "description": "Update Biller",
+            "description": "Admin-only endpoint. Changes a biller name or active flag. Disabling hides the biller from the public catalog. Writes an audit record.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"ElectroCo\",\n  \"active\": true\n}",
@@ -374,26 +531,26 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/admin/billers/{adapter_key}/services",
+              "raw": "{{base_url}}/admin/billers/{{adapter_key}}/services",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "admin",
                 "billers",
-                "{adapter_key}",
+                "{{adapter_key}}",
                 "services"
               ]
             },
-            "description": "Create Service",
+            "description": "Admin-only endpoint. Creates a biller service with amount limits and required inputs. Duplicate service names return 409. Writes an audit record.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Electricity\",\n  \"minimum_amount\": \"5.00\",\n  \"maximum_amount\": \"10000.00\",\n  \"required_inputs\": [\n    {\n      \"field_name\": \"meter_number\",\n      \"data_type\": \"string\"\n    }\n  ]\n}",
+              "raw": "{\n  \"name\": \"Manual Test Service\",\n  \"minimum_amount\": \"5.00\",\n  \"maximum_amount\": \"10000.00\",\n  \"required_inputs\": [\n    {\n      \"field_name\": \"meter_number\",\n      \"data_type\": \"string\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -401,7 +558,20 @@
               }
             }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set(\"service_id\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update Service",
@@ -417,25 +587,68 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/admin/services/{service_id}",
+              "raw": "{{base_url}}/admin/services/{{service_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "admin",
                 "services",
-                "{service_id}"
+                "{{service_id}}"
               ]
             },
-            "description": "Update Service",
+            "description": "Admin-only endpoint. Changes service name, amount limits or active flag. Invalid ranges return 422. Writes an audit record.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Electricity\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Block or Unblock Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/customers/{{customer_id}}/block",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "customers",
+                "{{customer_id}}",
+                "block"
+              ]
+            },
+            "description": "Admin-only endpoint. Blocks or reactivates a customer account and writes an audit record.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blocked\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -455,8 +668,8 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -469,12 +682,25 @@
                 "agents"
               ]
             },
-            "description": "Create Agent"
+            "description": "Admin-only endpoint. Creates an agent row and writes an audit record."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set(\"agent_id\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Read Agent",
+          "name": "Get Agent",
           "request": {
             "method": "GET",
             "header": [
@@ -483,22 +709,22 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/admin/agents/{agent_id}",
+              "raw": "{{base_url}}/admin/agents/{{agent_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "admin",
                 "agents",
-                "{agent_id}"
+                "{{agent_id}}"
               ]
             },
-            "description": "Read Agent"
+            "description": "Admin-only endpoint. Returns one agent or 404."
           },
           "response": []
         },
@@ -512,8 +738,8 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -526,7 +752,7 @@
                 "config"
               ]
             },
-            "description": "Read Config"
+            "description": "Admin-only endpoint. Returns the current fee rules and payment limits from /config."
           },
           "response": []
         },
@@ -544,8 +770,8 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -559,10 +785,10 @@
                 "limits"
               ]
             },
-            "description": "Update Limits",
+            "description": "Admin-only endpoint. Validates the new limits, writes limits.yaml atomically, reloads the runtime and writes an audit record. Invalid or reversed ranges return 422.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"single_payment\": {\n    \"minimum\": \"10.00\",\n    \"maximum\": \"500.00\"\n  }\n}",
+              "raw": "{\n  \"single_payment\": {\n    \"minimum\": \"10.00\",\n    \"maximum\": \"500.00\"\n  },\n  \"daily\": {\n    \"basic\": \"2500.00\",\n    \"verified\": \"20000.00\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -586,8 +812,8 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -601,268 +827,10 @@
                 "fees"
               ]
             },
-            "description": "Update Fees",
+            "description": "Admin-only endpoint. Validates fee rules, promotion dates and commission rate, writes fees.yaml atomically, reloads the runtime and writes an audit record. Invalid rules return 422.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"commission_rate\": \"0.10\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Main Features",
-      "item": [
-        {
-          "name": "List Billers",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/billers",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "billers"
-              ]
-            },
-            "description": "List Billers"
-          },
-          "response": []
-        },
-        {
-          "name": "Get Biller",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/billers/{adapter_key}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "billers",
-                "{adapter_key}"
-              ]
-            },
-            "description": "Get Biller"
-          },
-          "response": []
-        },
-        {
-          "name": "Inquire",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/inquiries",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "inquiries"
-              ]
-            },
-            "description": "Inquire",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"biller_key\": \"electroco\",\n  \"customer_inputs\": {\n    \"meter_number\": \"12345\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Payment Callback",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/billers/{biller_key}/callbacks",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "billers",
-                "{biller_key}",
-                "callbacks"
-              ]
-            },
-            "description": "Payment Callback",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"reference\": \"{{biller_reference}}\",\n  \"status\": \"paid\",\n  \"message\": \"Payment completed\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "CRUD Operations",
-      "item": [
-        {
-          "name": "Create Payment",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/payments",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "payments"
-              ]
-            },
-            "description": "Create Payment",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"customer_id\": \"{{customer_id}}\",\n  \"service_id\": \"{{service_id}}\",\n  \"amount\": \"100.00\",\n  \"customer_inputs\": {\n    \"meter_number\": \"12345\"\n  },\n  \"agent_id\": null\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Read Payment",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/payments/{reference}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "payments",
-                "{reference}"
-              ]
-            },
-            "description": "Read Payment"
-          },
-          "response": []
-        },
-        {
-          "name": "Read Payment History",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/payments/{reference}/history",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "payments",
-                "{reference}",
-                "history"
-              ]
-            },
-            "description": "Read Payment History"
-          },
-          "response": []
-        },
-        {
-          "name": "Request Refund",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/payments/{reference}/refund-requests",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "payments",
-                "{reference}",
-                "refund-requests"
-              ]
-            },
-            "description": "Request Refund",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"reason\": \"Paid twice\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -886,23 +854,23 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/admin/refund-requests/{request_id}/review",
+              "raw": "{{base_url}}/admin/refund-requests/{{refund_request_id}}/review",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "admin",
                 "refund-requests",
-                "{request_id}",
+                "{{refund_request_id}}",
                 "review"
               ]
             },
-            "description": "Review Refund",
+            "description": "Admin-only endpoint. Approves a pending refund (credits the customer or agent wallet) or rejects it. Reviewed requests cannot be reviewed again (409).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"approve\": true,\n  \"reviewer\": \"support\"\n}",
@@ -914,14 +882,9 @@
             }
           },
           "response": []
-        }
-      ]
-    },
-    {
-      "name": "Reports",
-      "item": [
+        },
         {
-          "name": "Daily Totals",
+          "name": "Daily Report",
           "request": {
             "method": "GET",
             "header": [
@@ -930,8 +893,8 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -945,12 +908,115 @@
                 "daily"
               ]
             },
-            "description": "Daily Totals"
+            "description": "Admin-only endpoint. Returns payment counts, fees, commissions and per-biller failures for one UTC date (default today). Optional date filter uses YYYY-MM-DD."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Main Features",
+      "item": [
+        {
+          "name": "List Billers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billers"
+              ]
+            },
+            "description": "Protected endpoint for any authenticated user. Lists active billers with their active services and required inputs."
           },
           "response": []
         },
         {
-          "name": "Start Run",
+          "name": "Get Biller",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billers/{{adapter_key}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billers",
+                "{{adapter_key}}"
+              ]
+            },
+            "description": "Protected endpoint for any authenticated user. Returns an active biller, its active services and required inputs. Disabled billers return 404."
+          },
+          "response": []
+        },
+        {
+          "name": "Payment Callback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billers/{{biller_key}}/callbacks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billers",
+                "{{biller_key}}",
+                "callbacks"
+              ]
+            },
+            "description": "Internal-only endpoint. Called by biller or mock-biller servers that cannot hold a user token, so it stays public. It accepts paid/failed/unknown status words and ignores duplicate callbacks. Do not call it from a user client.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reference\": \"{{biller_reference}}\",\n  \"status\": \"paid\",\n  \"message\": \"Payment completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "CRUD Operations",
+      "item": [
+        {
+          "name": "Inquiry",
           "request": {
             "method": "POST",
             "header": [
@@ -963,8 +1029,226 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inquiries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inquiries"
+              ]
+            },
+            "description": "Protected endpoint for any authenticated user. Calls the biller inquiry adapter and returns the bill amount, configured service fee and total before paying. Biller failures return 502.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"biller_key\": \"{{biller_key}}\",\n  \"customer_inputs\": {\n    \"meter_number\": \"12345\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments"
+              ]
+            },
+            "description": "Protected endpoint. Validates the request, applies fraud limits, holds funds, calls the biller adapter and moves the ledger. The payment is tied to the token user id, not to a customer_id in the body. Send a unique Idempotency-Key header: the same key and same data returns the original result; the same key with different data returns 409. Biller errors become an Unknown payment with the hold still in place.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_id\": \"{{service_id}}\",\n  \"amount\": \"100.00\",\n  \"customer_inputs\": {\n    \"meter_number\": \"12345\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.environment.set(\"payment_reference\", body.reference);",
+                  "  if (body.biller_reference) {",
+                  "    pm.environment.set(\"biller_reference\", body.biller_reference);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read Payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments/{{payment_reference}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "{{payment_reference}}"
+              ]
+            },
+            "description": "Protected endpoint. Returns a payment by reference. Normal users can read only their own payments; admin can read any payment."
+          },
+          "response": []
+        },
+        {
+          "name": "Read Payment History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments/{{payment_reference}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "{{payment_reference}}",
+                "history"
+              ]
+            },
+            "description": "Protected endpoint. Returns the payment, all biller attempts and the audit trail. Normal users can read only their own payments; admin can read any payment."
+          },
+          "response": []
+        },
+        {
+          "name": "Request Refund",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments/{{payment_reference}}/refund-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "{{payment_reference}}",
+                "refund-requests"
+              ]
+            },
+            "description": "Protected endpoint. Creates a pending refund request for a completed payment. Only the paying customer (or the related agent, or admin) can request it. A payment can have only one refund request (409). Partial amounts are allowed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Paid twice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set(\"refund_request_id\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Start Reconciliation Run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
@@ -978,10 +1262,10 @@
                 "runs"
               ]
             },
-            "description": "Start Run",
+            "description": "Admin-only endpoint. Compares a biller settlement CSV with PayLink payments, flags differences and resolves unresolved Unknown payments when the file is conclusive. Writes an audit record.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"biller_key\": \"electroco\",\n  \"settlement_file\": \"reference,status\\n{{payment_reference}},paid\\n\"\n}",
+              "raw": "{\n  \"biller_key\": \"{{biller_key}}\",\n  \"settlement_file\": \"reference,status\\n{{payment_reference}},paid\\n\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -989,10 +1273,23 @@
               }
             }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  pm.environment.set(\"reconciliation_run_id\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Read Run",
+          "name": "Get Reconciliation Run",
           "request": {
             "method": "GET",
             "header": [
@@ -1001,12 +1298,12 @@
                 "value": "application/json"
               },
               {
-                "key": "X-Admin-Token",
-                "value": "{{admin_token}}"
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
               }
             ],
             "url": {
-              "raw": "{{base_url}}/admin/reconciliation/runs/{run_id}",
+              "raw": "{{base_url}}/admin/reconciliation/runs/{{reconciliation_run_id}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -1014,10 +1311,10 @@
                 "admin",
                 "reconciliation",
                 "runs",
-                "{run_id}"
+                "{{reconciliation_run_id}}"
               ]
             },
-            "description": "Read Run"
+            "description": "Admin-only endpoint. Returns a settlement run with its differences."
           },
           "response": []
         }
@@ -1045,7 +1342,7 @@
                 "health"
               ]
             },
-            "description": "Health"
+            "description": "Public endpoint. Returns ok when the API process is running."
           },
           "response": []
         },
@@ -1068,7 +1365,7 @@
                 "ready"
               ]
             },
-            "description": "Readiness"
+            "description": "Public health probe. Checks that the API can query the database. Returns 503 when the database is unavailable."
           },
           "response": []
         }
@@ -1389,8 +1686,12 @@
       "value": "http://localhost:8000"
     },
     {
+      "key": "access_token",
+      "value": ""
+    },
+    {
       "key": "admin_token",
-      "value": "replace-with-PAYLINK_ADMIN_TOKEN"
+      "value": ""
     }
   ]
 }

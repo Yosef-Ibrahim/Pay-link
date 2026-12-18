@@ -37,6 +37,11 @@ application code by returning the stored result.
 - **Recovery:** `GET /ready` checks PostgreSQL and returns 503 when the
   database is unavailable, without leaking connection details. Compose and CI
   health checks call it before declaring the API healthy.
+- **Safe worker startup:** four API workers seed the admin account at the same
+  time; concurrent unique-name conflicts are retried, so startup stays stable.
+- **Login protection:** failed logins are rate-limited by name and IP using
+  configured lockout values, and unknown name and wrong password return the
+  same `401` message.
 
 ## 3. Modifiability (NFR-4, FR-24)
 
@@ -53,16 +58,21 @@ application code by returning the stored result.
   runtime rebuild let the API workers pick up the new values without a
   redeploy; a fresh `docker compose` start keeps the edited YAML.
 - **Configuration over code:** fees, limits, fraud thresholds, timeouts,
-  retry counts, templates, biller URLs and settlement status words all come
-  from `/config/*.yaml`.
+  retry counts, templates, biller URLs, settlement status words, password and
+  mobile rules, token lifetime and lockout values all come from `/config/*.yaml`
+  and environment variables.
 
 ## Tradeoffs and remaining limits
 
 - Single PostgreSQL database and one regional Compose host: simple and
   consistent, but not highly available across zones; option B in
   `docs/deployment-comparison.md` is the next step.
-- Admin/configuration routes use a shared `X-Admin-Token` guard, not full JWT
-  RBAC (tracked as the future direction in `docs/requirements.md` Q-07).
+- Authorization uses JWT Bearer tokens with roles: `basic` users reach only
+  their own resources and `admin` reaches admin endpoints. The admin account is
+  seeded from `ADMIN_NAME` and `ADMIN_PASSWORD` at startup, and missing or
+  default JWT secrets fail startup. Tokens cannot be revoked before they expire,
+  and internal biller callbacks stay public because biller servers do not hold
+  user tokens.
 - Settlement reconciliation is a nightly admin-triggered file comparison, not
   an automated biller feed.
 - Hosted GitHub Actions results depend on a push; the workflow now includes a

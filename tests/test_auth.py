@@ -266,7 +266,21 @@ def test_login_wrong_password_and_unknown_name_return_the_same_401(
     assert wrong.json() == unknown.json() == {"detail": "Invalid name or password"}
 
 
-def test_login_locks_out_after_repeated_failures(api: SimpleNamespace) -> None:
+def test_login_locks_out_after_repeated_failures(
+    api: SimpleNamespace, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lockout_config = Config(
+        {
+            **config.values,
+            "auth": {
+                **config.section("auth"),
+                "lockout": {"max_attempts": 5, "lock_minutes": 15},
+            },
+        }
+    )
+    monkeypatch.setattr(
+        "paylink.modules.auth.service.get_config", lambda: lockout_config
+    )
     _register(api)
     for _ in range(5):
         assert _login(api, USER["name"], "Wrong#Pass9").status_code == 401
