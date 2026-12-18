@@ -1,0 +1,1396 @@
+{
+  "info": {
+    "name": "PayLink Complete API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "All application and mock-biller API routes discovered and executed in the live audit."
+  },
+  "item": [
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customers"
+              ]
+            },
+            "description": "Register Customer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verification_level\": \"verified\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customers/{customer_id}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customers",
+                "{customer_id}"
+              ]
+            },
+            "description": "Read Customer"
+          },
+          "response": []
+        },
+        {
+          "name": "Upgrade Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customers/{customer_id}/verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customers",
+                "{customer_id}",
+                "verification"
+              ]
+            },
+            "description": "Upgrade Customer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"level\": \"verified\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Open Wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/wallets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "wallets"
+              ]
+            },
+            "description": "Open Wallet",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"owner_type\": \"customer\",\n  \"owner_id\": \"{{customer_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Wallet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/wallets/{wallet_id}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "wallets",
+                "{wallet_id}"
+              ]
+            },
+            "description": "Read Wallet"
+          },
+          "response": []
+        },
+        {
+          "name": "Top Up Wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/wallets/{wallet_id}/top-ups",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "wallets",
+                "{wallet_id}",
+                "top-ups"
+              ]
+            },
+            "description": "Top Up Wallet",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"100.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Ledger",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/wallets/{wallet_id}/ledger",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "wallets",
+                "{wallet_id}",
+                "ledger"
+              ]
+            },
+            "description": "Read Ledger"
+          },
+          "response": []
+        },
+        {
+          "name": "Change Block Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/customers/{customer_id}/block",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "customers",
+                "{customer_id}",
+                "block"
+              ]
+            },
+            "description": "Change Block Status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blocked\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Create Biller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/billers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "billers"
+              ]
+            },
+            "description": "Create Biller",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Audit Biller\",\n  \"adapter_key\": \"audit-biller\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Biller",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/billers/{adapter_key}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "billers",
+                "{adapter_key}"
+              ]
+            },
+            "description": "Update Biller",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ElectroCo\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Service",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/billers/{adapter_key}/services",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "billers",
+                "{adapter_key}",
+                "services"
+              ]
+            },
+            "description": "Create Service",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Electricity\",\n  \"minimum_amount\": \"5.00\",\n  \"maximum_amount\": \"10000.00\",\n  \"required_inputs\": [\n    {\n      \"field_name\": \"meter_number\",\n      \"data_type\": \"string\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Service",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/services/{service_id}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "services",
+                "{service_id}"
+              ]
+            },
+            "description": "Update Service",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Electricity\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Agent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/agents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "agents"
+              ]
+            },
+            "description": "Create Agent"
+          },
+          "response": []
+        },
+        {
+          "name": "Read Agent",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/agents/{agent_id}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "agents",
+                "{agent_id}"
+              ]
+            },
+            "description": "Read Agent"
+          },
+          "response": []
+        },
+        {
+          "name": "Read Config",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "config"
+              ]
+            },
+            "description": "Read Config"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Limits",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/config/limits",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "config",
+                "limits"
+              ]
+            },
+            "description": "Update Limits",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"single_payment\": {\n    \"minimum\": \"10.00\",\n    \"maximum\": \"500.00\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Fees",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/config/fees",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "config",
+                "fees"
+              ]
+            },
+            "description": "Update Fees",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commission_rate\": \"0.10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Main Features",
+      "item": [
+        {
+          "name": "List Billers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billers",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billers"
+              ]
+            },
+            "description": "List Billers"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Biller",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billers/{adapter_key}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billers",
+                "{adapter_key}"
+              ]
+            },
+            "description": "Get Biller"
+          },
+          "response": []
+        },
+        {
+          "name": "Inquire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inquiries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inquiries"
+              ]
+            },
+            "description": "Inquire",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"biller_key\": \"electroco\",\n  \"customer_inputs\": {\n    \"meter_number\": \"12345\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Payment Callback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billers/{biller_key}/callbacks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billers",
+                "{biller_key}",
+                "callbacks"
+              ]
+            },
+            "description": "Payment Callback",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reference\": \"{{biller_reference}}\",\n  \"status\": \"paid\",\n  \"message\": \"Payment completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "CRUD Operations",
+      "item": [
+        {
+          "name": "Create Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments"
+              ]
+            },
+            "description": "Create Payment",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": \"{{customer_id}}\",\n  \"service_id\": \"{{service_id}}\",\n  \"amount\": \"100.00\",\n  \"customer_inputs\": {\n    \"meter_number\": \"12345\"\n  },\n  \"agent_id\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments/{reference}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "{reference}"
+              ]
+            },
+            "description": "Read Payment"
+          },
+          "response": []
+        },
+        {
+          "name": "Read Payment History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments/{reference}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "{reference}",
+                "history"
+              ]
+            },
+            "description": "Read Payment History"
+          },
+          "response": []
+        },
+        {
+          "name": "Request Refund",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payments/{reference}/refund-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "{reference}",
+                "refund-requests"
+              ]
+            },
+            "description": "Request Refund",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Paid twice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Review Refund",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/refund-requests/{request_id}/review",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "refund-requests",
+                "{request_id}",
+                "review"
+              ]
+            },
+            "description": "Review Refund",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approve\": true,\n  \"reviewer\": \"support\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Daily Totals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/reports/daily",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "reports",
+                "daily"
+              ]
+            },
+            "description": "Daily Totals"
+          },
+          "response": []
+        },
+        {
+          "name": "Start Run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/reconciliation/runs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "reconciliation",
+                "runs"
+              ]
+            },
+            "description": "Start Run",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"biller_key\": \"electroco\",\n  \"settlement_file\": \"reference,status\\n{{payment_reference}},paid\\n\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Run",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/reconciliation/runs/{run_id}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "reconciliation",
+                "runs",
+                "{run_id}"
+              ]
+            },
+            "description": "Read Run"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Other APIs",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Health"
+          },
+          "response": []
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ready",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ready"
+              ]
+            },
+            "description": "Readiness"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Internal Mock APIs",
+      "item": [
+        {
+          "name": "ElectroCo Mock Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-electroco:8000/health",
+            "description": "Mock biller service endpoint used by the PayLink integration."
+          },
+          "response": []
+        },
+        {
+          "name": "ElectroCo Mock Inquiry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-electroco:8000/inquiries",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service\": \"electricity\",\n  \"customer\": {\n    \"meter_number\": \"12345\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ElectroCo Mock Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-electroco:8000/payments",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service\": \"electricity\",\n  \"customer\": {\n    \"meter_number\": \"12345\"\n  },\n  \"payment_reference\": \"audit-payment\",\n  \"amount\": \"100.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ElectroCo Mock Payment Query",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-electroco:8000/payments/{{biller_reference}}",
+            "description": "Mock biller service endpoint used by the PayLink integration."
+          },
+          "response": []
+        },
+        {
+          "name": "ElectroCo Mock V2 Inquiry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{electroco_v2_signature}}"
+              }
+            ],
+            "url": "http://mock-electroco:8000/v2/inquiries",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_data\": {\n    \"meter_number\": \"12345\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ElectroCo Mock V2 Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{electroco_v2_signature}}"
+              }
+            ],
+            "url": "http://mock-electroco:8000/v2/payments",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_reference\": \"audit-payment\",\n  \"amount_piasters\": 10000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ElectroCo Mock V2 Payment Query",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{electroco_v2_signature}}"
+              }
+            ],
+            "url": "http://mock-electroco:8000/v2/payments/{{biller_reference}}",
+            "description": "Mock biller service endpoint used by the PayLink integration."
+          },
+          "response": []
+        },
+        {
+          "name": "AquaCo Mock Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-aquaco:8000/health",
+            "description": "Mock biller service endpoint used by the PayLink integration."
+          },
+          "response": []
+        },
+        {
+          "name": "AquaCo Mock SOAP Inquiry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/soap+xml"
+              }
+            ],
+            "url": "http://mock-aquaco:8000/soap",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "<Inquiry><Service>water</Service><CustomerInputs><Input>12345</Input></CustomerInputs></Inquiry>"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "AquaCo Mock SOAP Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/soap+xml"
+              }
+            ],
+            "url": "http://mock-aquaco:8000/soap",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "<Payment><PaymentReference>audit-aqua</PaymentReference><Amount>100.00</Amount></Payment>"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "AquaCo Mock SOAP Query",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/soap+xml"
+              }
+            ],
+            "url": "http://mock-aquaco:8000/soap",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "<Query><Reference>{{biller_reference}}</Reference></Query>"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TopUpNet Mock Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-topupnet:8000/health",
+            "description": "Mock biller service endpoint used by the PayLink integration."
+          },
+          "response": []
+        },
+        {
+          "name": "TopUpNet Mock Inquiry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-topupnet:8000/inquiries",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service\": \"topup\",\n  \"customer\": {\n    \"phone\": \"201000000000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TopUpNet Mock Top-up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-topupnet:8000/topups",
+            "description": "Mock biller service endpoint used by the PayLink integration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service\": \"topup\",\n  \"customer\": {\n    \"phone\": \"201000000000\"\n  },\n  \"payment_reference\": \"audit-topup\",\n  \"amount\": \"50.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TopUpNet Mock Top-up Query",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://mock-topupnet:8000/topups/{{biller_reference}}",
+            "description": "Mock biller service endpoint used by the PayLink integration."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "admin_token",
+      "value": "replace-with-PAYLINK_ADMIN_TOKEN"
+    }
+  ]
+}

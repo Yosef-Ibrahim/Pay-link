@@ -151,3 +151,43 @@ What changed:
 - Event-bus evolution: PostgreSQL transactional outbox (`event_outbox`, `event_deliveries`) and `reconciliation_watches`, migration `0004_event_bus`, `OutboxPublisher`, `worker-notifications` and `worker-reconciliation` containers in Compose, ADR 0005 updated.
 - Verify: local pytest 104 passed, coverage 88.10% (gate 70), 10 hard-case tests pass, Ruff clean, `docker compose --env-file .env.example config --quiet` ok. Migration cycle test passes on SQLite; the PostgreSQL integration job runs in CI.
 - Compose verify (16 Dec): api, db, 3 mocks, worker-notifications and worker-reconciliation all up; migration `0004_event_bus` applied on PostgreSQL. Paid 350.00 through ElectroCo -> `event_outbox` PaymentCompleted -> worker-notifications delivered sms and push rows. Stopped mock-aquaco -> payment became Unknown -> worker-reconciliation created a waiting `reconciliation_watches` row. Both workers recorded `event_deliveries`.
+
+## Gap closure pass (17 December 2026)
+
+Addressed the Phase 2 gap report items on top of `main`:
+
+- CI: added `deploy` job on pushes to `main` (Compose start, `/health` +
+  `/ready` wait, seeded `/billers` smoke check, rollback procedure on failure);
+  `docker-build` now builds all five component images.
+- FR-13: `worker-requery` container runs `RequeryService.run_due()` with
+  `OutboxPublisher`; registered as `requery` consumer of `paylink.worker`.
+- Fresh start catalog: migration `0005_seed_catalog` seeds ElectroCo, AquaCo,
+  TopUpNet with services and required inputs (deterministic UUIDs, safe
+  downgrade).
+- FR-17: `POST /admin/agents`, `GET /admin/agents/{agent_id}`.
+- FR-24: `GET /admin/config`, `PATCH /admin/config/fees`,
+  `PATCH /admin/config/limits` validate, write YAML atomically and audit;
+  fingerprint config cache + runtime rebuild; `./config` bind mount on API.
+- FR-28: `GET /admin/reports/daily` (payments by state, fees earned,
+  commissions paid, failures per biller).
+- FR-25: audit entries for biller/service admin changes and reconciliation
+  runs; ledger responses include `created_at` and `description`.
+- ElectroCo v2 is the configured default; `tests/conftest.py` sets the test
+  signing secret; docs updated.
+- Mocks: ElectroCo/AquaCo delay and forced-failure env controls; TopUpNet
+  asynchronous callback with delay and failure env controls.
+- Per-component Dockerfiles (`Dockerfile.worker`, `Dockerfile.mock-electroco`,
+  `Dockerfile.mock-aquaco`, `Dockerfile.mock-topupnet`) and Compose updates.
+- Idempotency records are stored right after payment creation so rejected
+  payments replay the original result and concurrent unique-key conflicts
+  return the stored result or 409.
+- CLI client: `python -m paylink.cli` (`health`, `ready`, `billers`, `inquire`,
+  `pay`, `payment`, `daily-report`).
+- Docs: updated README, architecture, requirements (Q-07 auth actual
+  implementation, Q-08 CI/deploy, Q-09 optional email), non-functional results,
+  ElectroCo v2, deployment comparison; added `docs/quality-analysis.md`.
+
+Verification (local): 142 unit tests pass, coverage 91.41% (gate 70%),
+10 hard-case tests pass, Ruff lint and format clean, Compose and CI YAML parse
+(no Docker CLI on this machine to run `docker compose config`). Hosted CI and
+the `main` deploy job need a push and have not been run from this working tree.

@@ -4,7 +4,7 @@
 
 PayLink is an Egyptian bill-payment and digital wallet backend service. Customers and agents can inquire about and pay supported utility bills (electricity, water, mobile top-up, and internet) from a wallet, while the platform coordinates heterogeneous biller protocols, protects funds against duplicate or concurrent transactions, and maintains full auditability. A bill payment may complete immediately, fail, or enter an `Unknown` state when a biller does not respond within the configured timeout. PayLink preserves a ledger-based record of every financial movement and reconciles its records against daily biller settlement files.
 
-Phase 1 establishes the functional and non-functional requirements, system architecture, UML/Mermaid design models, and the containerized CI/CD skeleton. Full payment execution and biller integration behavior are planned for Phase 2.
+Phase 1 establishes the functional and non-functional requirements, system architecture, UML/Mermaid design models, and the containerized CI/CD skeleton. All payment execution, biller integration and operational modules described here are implemented in Phase 2; see [`architecture.md`](architecture.md) and [`../PROGRESS.md`](../PROGRESS.md).
 
 ## Stakeholders
 
@@ -53,7 +53,7 @@ Acceptance criteria follow the **Given / When / Then** format. Priorities (`Must
 
 ## Non-functional requirements
 
-The six selected non-functional requirements, their target thresholds, measurement methods, and current results are detailed in [`non-functional-requirements.md`](non-functional-requirements.md). Because the current repository contains only the FastAPI health/readiness skeleton without implemented wallet, payment, or biller-integration modules, none of the six domain measurements have been executed yet (all are recorded as **Not yet measured**).
+The six selected non-functional requirements, their target thresholds, measurement methods, and current results are detailed in [`non-functional-requirements.md`](non-functional-requirements.md). All six have been measured in Phase 2 and are recorded there with their evidence (performance and resilience against the running Compose stack, correctness/auditability/modifiability/testability from local tests and changed-file analysis).
 
 ## Core business rules
 
@@ -99,10 +99,26 @@ During requirements analysis and AI-assisted reviews, the team identified edge c
 | Q-04 | Can promotions overlap across billers, and how are start/end dates evaluated? | **Team decision:** Only **one active promotion** may be configured globally at a time for a single chosen biller, evaluated inclusively (`starts_at <= timestamp <= ends_at`) in **UTC**. |
 | Q-05 | For agent-assisted payments (FR-17), is the payment deducted from the customer's wallet or an agent float wallet? | **Team decision:** Agent-assisted payments debit the **agent's float wallet** (funded via cash collection from the customer) and credit the **40% service fee commission** to the agent's wallet upon `Completed` status. |
 | Q-06 | How do `Unknown` transitions and reconciliation discrepancies behave when a settlement file arrives? | **Settled by brief rules:** An `Unknown` payment transitions to `Completed` upon later biller confirmation (via callback, retry, or settlement file), or to `Failed` if the biller refuses or reconciliation confirms no payment was received. However, if a settlement file lists a payment as `Paid` while PayLink already has it as `Failed`, the discrepancy is flagged in the reconciliation report for Support review without automatically changing payment state or ledger balances. |
-| Q-07 | Which authentication and authorization mechanism secures the API endpoints? | **Team decision:** **JWT Bearer token authentication** with Role-Based Access Control (`Customer`, `Agent`, `Support`, `Admin`) enforced at the API dependency layer. |
-| Q-08 | What is the exact scope of Phase 1 DevOps, CI/CD, and NFR verification? | **Brief requirement & current status:** Phase 1 requires a repository with a protected `main` branch and pull-request rules, a `Dockerfile` and `docker-compose.yml` starting the skeleton application and database, a green GitHub Actions workflow (`build`, `lint`, and at least one test on every `push` and on the `phase-1` tag), and six chosen NFRs with measurable targets. The current CI workflow verifies skeleton linting, unit tests, and migration checks; actual execution and numerical reporting for the six payment-domain NFRs remain **Not yet measured** because domain logic is not yet implemented. |
-| Q-09 | Is Email an additional mandatory notification channel alongside SMS and Push? | **Open for instructor clarification:** FR-22 requires `SMS` and `Push` notifications on payment completion and failure, whereas the Notifications module specification (§3.1) and Notification retry business rule (§2.6) also mention `Email`. Pending instructor clarification on whether `Email` is mandatory, the system supports `SMS` and `Push` as core channels with optional `Email` configuration, applying the 3-retry (`undelivered`) rule across notifications. |
+| Q-07 | Which authentication and authorization mechanism secures the API endpoints? | **Team decision / current implementation:** admin endpoints (`/admin/...`) and configuration changes require the shared `X-Admin-Token` header whose value comes from `PAYLINK_ADMIN_TOKEN` (`paylink/auth.py`); customer, wallet, inquiry and payment routes are currently open for the course demo. Full **JWT Bearer token authentication with Role-Based Access Control** (`Customer`, `Agent`, `Support`, `Admin`) remains the documented target for a future iteration and is not implemented yet. |
+| Q-08 | What is the exact scope of Phase 1 DevOps, CI/CD, and NFR verification? | **Brief requirement & current status:** the repository provides Dockerfiles, `docker-compose.yml` starting the full stack (PostgreSQL, API, three mock billers, three workers), and GitHub Actions workflows with six jobs: `quality`, `unit-tests` (coverage gate 70%), `hard-cases`, `postgres-integration`, `docker-build` and `deploy` on pushes to `main`. The deploy job starts Compose locally on the runner, waits for `/health` and `/ready`, smoke-checks the seeded biller catalog, and runs a rollback procedure step on failure. The six NFRs have been measured and are reported in [`non-functional-requirements.md`](non-functional-requirements.md); the hosted GitHub run still requires a push. |
+| Q-09 | Is Email an additional mandatory notification channel alongside SMS and Push? | **Current implementation / open clarification:** FR-22 requires `SMS` and `Push` notifications on payment completion and failure, and both are implemented as the core channels (`SMS` + `Push`). Email is supported as an optional configured channel in `config/notifications.yaml` (the worker builds a sender for each configured channel; a channel with no sender is recorded as `undelivered` after the retry policy). The 3-retry (`undelivered`) rule applies to every configured channel. Whether Email must be mandatory still depends on instructor clarification. |
 
-## Phase 1 implementation status
+## Implementation status
 
-The repository contains the finalized requirements pack, editable Mermaid design sources, database scaffolding, Docker Compose configuration, GitHub Actions CI pipeline, and the FastAPI `/health` and `/ready` endpoints. Payment-domain behavior is not yet implemented in this phase, and all six selected non-functional requirements remain **Not yet measured**.
+The requirements pack above is the Phase 1 baseline. Phase 2 implements every functional module and operational feature: accounts/wallets, fee engine and commission, biller catalog (seeded on a fresh database), three biller adapters and mocks, payment state machine with fraud checks, idempotency, outbox event bus with notification/reconciliation/re-query workers, admin agents/config/daily-report routes, reconciliation, refunds and the CLI client. All six selected non-functional requirements have measured results in [`non-functional-requirements.md`](non-functional-requirements.md). See [`architecture.md`](architecture.md) for the as-built design and [`../PROGRESS.md`](../PROGRESS.md) for the task checklist.
+
+## Implemented counting and authorization clarifications
+
+- Transaction limits are exact and inclusive: 5.00–10,000.00 EGP per payment,
+  5,000.00 EGP per UTC day for basic accounts, and 30,000.00 EGP per UTC day
+  for verified accounts.
+- Daily totals include submitted, pending, completed, failed, unknown and
+  refunded payments. Rejected payments are excluded. Refunded and partially
+  refunded payments do not reduce their original payment amount in the daily
+  total.
+- Velocity counts submissions after initial payload validation within a rolling
+  60-second UTC window. More than five submissions trigger a 10-minute block.
+- Customer and agent resources may be authenticated with signed bearer tokens
+  when `PAYLINK_CUSTOMER_TOKEN_SECRET` is configured. Agent refunds require the
+  refunding agent to match `payment.agent_id`. Support approval remains
+  protected by the existing admin token.

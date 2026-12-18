@@ -131,3 +131,151 @@ def test_topupnet_mock_accepts_then_completes_async_payment() -> None:
         assert completed.outcome is PaymentOutcome.COMPLETED
 
     asyncio.run(run())
+
+
+def test_electroco_mock_simulates_failure_and_delay(monkeypatch) -> None:
+    import time
+
+    async def run() -> None:
+        electroco.payments.clear()
+        async with _client(electroco.app) as client:
+            adapter = ElectroCoAdapter("http://mock-biller", client)
+            started = time.monotonic()
+            payment = await adapter.pay(
+                PaymentRequest(
+                    "pay-fail",
+                    "electricity",
+                    Decimal("350.00"),
+                    {"meter_number": "12345"},
+                )
+            )
+            elapsed = time.monotonic() - started
+
+        assert payment.outcome is PaymentOutcome.FAILED
+        assert payment.reason == "Simulated biller refusal"
+        assert elapsed >= 0.015
+
+    monkeypatch.setenv("ELECTROCO_SIMULATE_FAILURE", "1")
+    monkeypatch.setenv("ELECTROCO_RESPONSE_DELAY_SECONDS", "0.02")
+    asyncio.run(run())
+
+
+def test_aquaco_mock_simulates_refusal_and_delay(monkeypatch) -> None:
+    import time
+
+    async def run() -> None:
+        aquaco.payments.clear()
+        async with _client(aquaco.app) as client:
+            adapter = AquaCoAdapter("http://mock-biller", client)
+            started = time.monotonic()
+            result = await adapter.pay(
+                PaymentRequest(
+                    "pay-refuse",
+                    "water",
+                    Decimal("50.00"),
+                    {"account_number": "ACC-1"},
+                )
+            )
+            elapsed = time.monotonic() - started
+
+        assert result.outcome is PaymentOutcome.FAILED
+        assert result.reason == "Simulated biller refusal"
+        assert elapsed >= 0.015
+
+    monkeypatch.setenv("AQUACO_FORCE_REFUSAL", "1")
+    monkeypatch.setenv("AQUACO_RESPONSE_DELAY_SECONDS", "0.02")
+    asyncio.run(run())
+
+
+def test_topupnet_mock_posts_the_async_callback_when_configured(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    class ImmediateTimer:
+        def __init__(self, delay, function, args=(), kwargs=None) -> None:
+            self.delay = delay
+            self.function = function
+            self.args = args
+            self.kwargs = kwargs or {}
+            scheduled.append(self)
+
+        def start(self) -> None:
+            return None
+
+        def fire(self) -> None:
+            self.function(*self.args, **self.kwargs)
+
+    scheduled: list[ImmediateTimer] = []
+
+    calls: list[dict[str, object]] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+    def fake_post(url: str, json: dict[str, object], timeout: float) -> FakeResponse:
+        calls.append({"url": url, "json": json, "timeout": timeout})
+        return FakeResponse()
+
+    topupnet.topups.clear()
+    monkeypatch.setenv("TOPUPNET_CALLBACK_URL", "http://api:8000/billers/topupnet/callbacks")
+    monkeypatch.setenv("TOPUPNET_CALLBACK_DELAY_SECONDS", "2")
+    monkeypatch.setattr(topupnet.threading, "Timer", ImmediateTimer)
+    monkeypatch.setattr(topupnet, "httpx", SimpleNamespace(post=fake_post))
+
+    async def run() -> None:
+        async with _client(topupnet.app) as client:
+            adapter = TopUpNetAdapter("http://mock-biller", client)
+            await adapter.pay(
+                PaymentRequest(
+                    "pay-cb",
+                    "mobile",
+                    Decimal("50.00"),
+                    {"phone": "01000000000"},
+                )
+            )
+
+    asyncio.run(run())
+
+    assert len(scheduled) == 1
+    assert scheduled[0].delay == 2
+    assert calls == []
+    scheduled[0].fire()
+
+    assert len(calls) == 1
+    assert calls[0]["url"] == "http://api:8000/billers/topupnet/callbacks"
+    payload = calls[0]["json"]
+    assert isinstance(payload, dict)
+    assert payload["status"] == "success"
+    assert payload["reference"] in topupnet.topups
+    assert topupnet.topups[payload["reference"]]["status"] == "completed"
+
+
+def test_topupnet_mock_callback_reports_forced_failure(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    calls: list[dict[str, object]] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+    def fake_post(url: str, json: dict[str, object], timeout: float) -> FakeResponse:
+        calls.append({"url": url, "json": json, "timeout": timeout})
+        return FakeResponse()
+
+    topupnet.topups["topup-fail"] = {
+        "status": "accepted",
+        "reference": "topup-fail",
+        "message": "Top-up accepted for asynchronous processing",
+    }
+    monkeypatch.setenv("TOPUPNET_CALLBACK_URL", "http://api:8000/billers/topupnet/callbacks")
+    monkeypatch.setenv("TOPUPNET_FORCE_FAILURE", "true")
+    monkeypatch.setattr(topupnet, "httpx", SimpleNamespace(post=fake_post))
+
+    topupnet._deliver_callback("topup-fail")
+
+    assert len(calls) == 1
+    payload = calls[0]["json"]
+    assert isinstance(payload, dict)
+    assert payload["status"] == "failed"
+    assert topupnet.topups["topup-fail"]["status"] == "failed"

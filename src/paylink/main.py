@@ -2,9 +2,11 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
 import paylink.models  # noqa: F401  (registers every table on Base.metadata)
+from paylink.config_api import router as config_router
 from paylink.database import check_database
 from paylink.modules.accounts_wallet.api import (
     accounts_admin_router,
+    agents_admin_router,
     customers_router,
     wallets_router,
 )
@@ -15,6 +17,7 @@ from paylink.modules.payment_processing.api import (
     inquiry_router,
     payments_router,
     refund_admin_router,
+    reports_router,
 )
 from paylink.modules.reconciliation.api import router as reconciliation_router
 
@@ -28,10 +31,13 @@ app.include_router(admin_router)
 app.include_router(customers_router)
 app.include_router(wallets_router)
 app.include_router(accounts_admin_router)
+app.include_router(agents_admin_router)
+app.include_router(config_router)
 app.include_router(inquiry_router)
 app.include_router(payments_router)
 app.include_router(callbacks_router)
 app.include_router(refund_admin_router)
+app.include_router(reports_router)
 app.include_router(reconciliation_router)
 
 

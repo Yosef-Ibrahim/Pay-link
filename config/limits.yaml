@@ -1,7 +1,7 @@
 limits:
   single_payment:
-    minimum: "5.00"
-    maximum: "10000.00"
+    minimum: '5.00'
+    maximum: '10000.00'
   daily:
-    basic: "5000.00"
-    verified: "30000.00"
+    basic: '5000.00'
+    verified: '30000.00'

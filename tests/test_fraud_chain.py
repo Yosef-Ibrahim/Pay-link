@@ -54,6 +54,47 @@ def test_daily_limit_depends_on_the_verification_level(config: Config) -> None:
     assert check.check(verified) is None
 
 
+def test_exact_daily_limit_boundaries_are_inclusive(config: Config) -> None:
+    check = DailyLimitCheck.from_config(config)
+
+    assert (
+        check.check(
+            _context(
+                verification_level="basic", amount=Decimal("50.00"), daily_total=Decimal("4950.00")
+            )
+        )
+        is None
+    )
+    assert (
+        check.check(
+            _context(
+                verification_level="basic", amount=Decimal("50.01"), daily_total=Decimal("4950.00")
+            )
+        )
+        is not None
+    )
+    assert (
+        check.check(
+            _context(
+                verification_level="verified",
+                amount=Decimal("30000.00"),
+                daily_total=Decimal("0.00"),
+            )
+        )
+        is None
+    )
+    assert (
+        check.check(
+            _context(
+                verification_level="verified",
+                amount=Decimal("30000.01"),
+                daily_total=Decimal("0.00"),
+            )
+        )
+        is not None
+    )
+
+
 def test_velocity_blocks_the_sixth_payment_for_ten_minutes(config: Config) -> None:
     check = VelocityCheck.from_config(config)
 

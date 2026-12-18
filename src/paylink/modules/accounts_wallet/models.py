@@ -80,6 +80,12 @@ class LedgerEntryRecord(Base):
 
 class RefundRequestRecord(Base):
     __tablename__ = "refund_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "amount IS NULL OR amount > 0",
+            name="ck_refund_requests_amount_positive",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid4)
     payment_id: Mapped[UUID] = mapped_column(
@@ -92,3 +98,10 @@ class RefundRequestRecord(Base):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    requested_by_customer_id: Mapped[UUID | None] = mapped_column(
+        Uuid(), ForeignKey("customers.id", ondelete="RESTRICT"), nullable=True
+    )
+    requested_by_agent_id: Mapped[UUID | None] = mapped_column(
+        Uuid(), ForeignKey("agents.id", ondelete="RESTRICT"), nullable=True
+    )
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)

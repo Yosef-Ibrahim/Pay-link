@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from paylink.audit import record_audit
 from paylink.auth import require_admin_token
 from paylink.database import get_db_session
 from paylink.deps import get_runtime
@@ -74,6 +75,12 @@ def start_run(
         run = service.run(request.biller_key, request.settlement_file)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    record_audit(
+        session,
+        actor="admin",
+        reason=f"Settlement run started: {request.biller_key}"[:500],
+    )
+    session.commit()
     return _run_response(session, run)
 
 
