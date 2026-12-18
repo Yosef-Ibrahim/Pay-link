@@ -1,0 +1,4927 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PayLink API",
+    "description": "PayLink is a bill-payment and digital-wallet backend for Egyptian utility bills\n(electricity, water, mobile top-up and internet). It keeps a ledger for every\nwallet, holds funds before a biller call, and reconciles results with settlement files.\n\n**Authentication:** register with `POST /auth/register`, then log in with\n`POST /auth/login`. Send the returned token as `Authorization: Bearer <token>`.\nIn Swagger UI, click **Authorize** and enter your account name in the username field\nand your password in the password field. Admin accounts use the same login endpoint.\n\n**Idempotency:** send a unique `Idempotency-Key` header on `POST /payments`.\nRepeating the same key with the same request returns the original payment.\nReusing the key with different data returns HTTP 409.\n",
+    "contact": {
+      "name": "PayLink Team",
+      "url": "https://github.com/PayLink",
+      "email": "paylink@example.com"
+    },
+    "version": "0.4.0"
+  },
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Register a new user",
+        "description": "Public endpoint. Creates a new account with the basic role and opens its wallet automatically. Name and mobile must be unique. The client cannot choose a role. Passwords are stored as salted Argon2 hashes.",
+        "operationId": "auth_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log in and get an access token",
+        "description": "Public endpoint. Accepts JSON {name, password} or OAuth2 form fields username and password (Swagger Authorize dialog). On success returns a Bearer JWT with user id and role. Unknown name and wrong password return the same generic 401 message. Repeated failures lock the name and IP temporarily and return 429. Admin accounts use this same endpoint.",
+        "operationId": "auth_login",
+        "requestBody": {
+          "description": "JSON body for API clients. Swagger UI's Authorize dialog sends form fields username (the account name) and password.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "title": "Name",
+                    "description": "Registered account name (case-insensitive).",
+                    "examples": [
+                      "Ahmed Hassan"
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "title": "Password",
+                    "description": "Account password.",
+                    "examples": [
+                      "Strong#Pass1"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "name",
+                  "password"
+                ],
+                "title": "LoginRequest",
+                "examples": [
+                  {
+                    "name": "Ahmed Hassan",
+                    "password": "Strong#Pass1"
+                  }
+                ]
+              },
+              "example": {
+                "name": "Ahmed Hassan",
+                "password": "Strong#Pass1"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "description": "Account name used for login.",
+                    "example": "Ahmed Hassan"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Account password.",
+                    "example": "Strong#Pass1"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts. The account or IP is locked for a short time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billers": {
+      "get": {
+        "tags": [
+          "Billers"
+        ],
+        "summary": "List active billers",
+        "description": "Protected endpoint for any authenticated user. Lists active billers with their active services and required inputs.",
+        "operationId": "list_billers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BillerResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Billers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/billers/{adapter_key}": {
+      "get": {
+        "tags": [
+          "Billers"
+        ],
+        "summary": "Read one active biller",
+        "description": "Protected endpoint for any authenticated user. Returns an active biller, its active services and required inputs. Disabled billers return 404.",
+        "operationId": "get_biller",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "adapter_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Adapter Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/billers": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Create a biller",
+        "description": "Admin-only endpoint. Adds a biller to the catalog. Duplicate names or adapter keys return 409. Writes an audit record.",
+        "operationId": "admin_create_biller",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/billers/{adapter_key}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Update a biller",
+        "description": "Admin-only endpoint. Changes a biller name or active flag. Disabling hides the biller from the public catalog. Writes an audit record.",
+        "operationId": "admin_update_biller",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "adapter_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Adapter Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillerUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/billers/{adapter_key}/services": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Add a service to a biller",
+        "description": "Admin-only endpoint. Creates a biller service with amount limits and required inputs. Duplicate service names return 409. Writes an audit record.",
+        "operationId": "admin_create_service",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "adapter_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Adapter Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/services/{service_id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Update a biller service",
+        "description": "Admin-only endpoint. Changes service name, amount limits or active flag. Invalid ranges return 422. Writes an audit record.",
+        "operationId": "admin_update_service",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Service Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/customers": {
+      "post": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "[Admin only] Create a bare customer record",
+        "description": "Admin-only endpoint. Creates a customer row without login credentials. Normal users register with POST /auth/register, which also creates the wallet.",
+        "operationId": "admin_create_customer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/customers/{customer_id}": {
+      "get": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "Read a customer",
+        "description": "Returns one customer record. A normal user can read only their own record; admin can read any customer. Returns 403 for another user's record.",
+        "operationId": "read_customer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/customers/{customer_id}/verification": {
+      "post": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "[Admin only] Upgrade a customer to verified",
+        "description": "Admin-only endpoint. Sets the verification level to verified so the customer can use the higher daily payment limit. Writes an audit record.",
+        "operationId": "admin_upgrade_customer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallets": {
+      "post": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "Open a wallet (idempotent)",
+        "description": "Opens a ledger wallet for a customer or agent. If the wallet already exists, returns it. A normal user can open only their own customer wallet; admin can open any wallet. Registration already opens the user's wallet.",
+        "operationId": "open_wallet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/wallets/{wallet_id}": {
+      "get": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "Read a wallet balance",
+        "description": "Returns total, held and available balances computed from ledger entries. A normal user can read only their own wallet; admin can read any wallet.",
+        "operationId": "read_wallet",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wallet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Wallet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallets/{wallet_id}/top-ups": {
+      "post": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "Top up a wallet",
+        "description": "Adds a credit ledger entry. A normal user can top up only their own wallet; admin can top up any wallet. Writes an audit record and returns the new balance.",
+        "operationId": "top_up_wallet",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wallet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Wallet Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallets/{wallet_id}/ledger": {
+      "get": {
+        "tags": [
+          "Wallet & Fees"
+        ],
+        "summary": "Read wallet ledger entries",
+        "description": "Lists ledger entries in time order with descriptions. A normal user can read only their own wallet; admin can read any wallet.",
+        "operationId": "read_wallet_ledger",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wallet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Wallet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LedgerEntryResponse"
+                  },
+                  "title": "Response Read Wallet Ledger"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/customers/{customer_id}/block": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Block or unblock a customer",
+        "description": "Admin-only endpoint. Blocks or reactivates a customer account and writes an audit record.",
+        "operationId": "admin_block_customer",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/agents": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Create an agent account",
+        "description": "Admin-only endpoint. Creates an agent row and writes an audit record.",
+        "operationId": "admin_create_agent",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/agents/{agent_id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Read an agent account",
+        "description": "Admin-only endpoint. Returns one agent or 404.",
+        "operationId": "admin_read_agent",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/config": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Read fee and limit configuration",
+        "description": "Admin-only endpoint. Returns the current fee rules and payment limits from /config.",
+        "operationId": "admin_read_config",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/config/limits": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Update payment limits",
+        "description": "Admin-only endpoint. Validates the new limits, writes limits.yaml atomically, reloads the runtime and writes an audit record. Invalid or reversed ranges return 422.",
+        "operationId": "admin_update_limits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/config/fees": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Update fee rules",
+        "description": "Admin-only endpoint. Validates fee rules, promotion dates and commission rate, writes fees.yaml atomically, reloads the runtime and writes an audit record. Invalid rules return 422.",
+        "operationId": "admin_update_fees",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/inquiries": {
+      "post": {
+        "tags": [
+          "Payments & Fraud"
+        ],
+        "summary": "Inquire a bill amount and fee",
+        "description": "Protected endpoint for any authenticated user. Calls the biller inquiry adapter and returns the bill amount, configured service fee and total before paying. Biller failures return 502.",
+        "operationId": "inquiry_bill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InquiryBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The biller returned an error or an unreadable response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/payments": {
+      "post": {
+        "tags": [
+          "Payments & Fraud"
+        ],
+        "summary": "Create a payment",
+        "description": "Protected endpoint. Validates the request, applies fraud limits, holds funds, calls the biller adapter and moves the ledger. The payment is tied to the token user id, not to a customer_id in the body. Send a unique Idempotency-Key header: the same key and same data returns the original result; the same key with different data returns 409. Biller errors become an Unknown payment with the hold still in place.",
+        "operationId": "create_payment",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-generated unique key for safe retries. Same key and same body returns the first result; same key and different body returns 409. Max 255 characters.",
+              "examples": [
+                "pay-7f3c2a9e-001"
+              ],
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-generated unique key for safe retries. Same key and same body returns the first result; same key and different body returns 409. Max 255 characters."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/{reference}": {
+      "get": {
+        "tags": [
+          "Payments & Fraud"
+        ],
+        "summary": "Read a payment",
+        "description": "Protected endpoint. Returns a payment by reference. Normal users can read only their own payments; admin can read any payment.",
+        "operationId": "read_payment",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/{reference}/history": {
+      "get": {
+        "tags": [
+          "Payments & Fraud"
+        ],
+        "summary": "Read payment history",
+        "description": "Protected endpoint. Returns the payment, all biller attempts and the audit trail. Normal users can read only their own payments; admin can read any payment.",
+        "operationId": "read_payment_history",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/{reference}/refund-requests": {
+      "post": {
+        "tags": [
+          "Payments & Fraud"
+        ],
+        "summary": "Request a refund for a completed payment",
+        "description": "Protected endpoint. Creates a pending refund request for a completed payment. Only the paying customer (or the related agent, or admin) can request it. A payment can have only one refund request (409). Partial amounts are allowed.",
+        "operationId": "request_refund",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billers/{biller_key}/callbacks": {
+      "post": {
+        "tags": [
+          "Billers"
+        ],
+        "summary": "[Internal] Receive a biller asynchronous callback",
+        "description": "Internal-only endpoint. Called by biller or mock-biller servers that cannot hold a user token, so it stays public. It accepts paid/failed/unknown status words and ignores duplicate callbacks. Do not call it from a user client.",
+        "operationId": "internal_biller_callback",
+        "parameters": [
+          {
+            "name": "biller_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Biller Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallbackBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/refund-requests/{request_id}/review": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Approve or reject a refund request",
+        "description": "Admin-only endpoint. Approves a pending refund (credits the customer or agent wallet) or rejects it. Reviewed requests cannot be reviewed again (409).",
+        "operationId": "admin_review_refund",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundReviewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with an existing resource or repeated request with different data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reports/daily": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "[Admin only] Daily payments report",
+        "description": "Admin-only endpoint. Returns payment counts, fees, commissions and per-biller failures for one UTC date (default today). Optional date filter uses YYYY-MM-DD.",
+        "operationId": "admin_daily_report",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC report date in YYYY-MM-DD format. Defaults to today.",
+              "examples": [
+                "2026-12-18"
+              ],
+              "title": "Date"
+            },
+            "description": "UTC report date in YYYY-MM-DD format. Defaults to today."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyTotalsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reconciliation/runs": {
+      "post": {
+        "tags": [
+          "Notifications & Reconciliation"
+        ],
+        "summary": "[Admin only] Start a settlement reconciliation run",
+        "description": "Admin-only endpoint. Compares a biller settlement CSV with PayLink payments, flags differences and resolves unresolved Unknown payments when the file is conclusive. Writes an audit record.",
+        "operationId": "admin_start_reconciliation_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlementRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementRunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/reconciliation/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Notifications & Reconciliation"
+        ],
+        "summary": "[Admin only] Read a reconciliation run",
+        "description": "Admin-only endpoint. Returns a settlement run with its differences.",
+        "operationId": "admin_read_reconciliation_run",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementRunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token (or invalid login credentials).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated caller is not allowed to use this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness check",
+        "description": "Public endpoint. Returns ok when the API process is running.",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Check"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness check",
+        "description": "Public health probe. Checks that the API can query the database. Returns 503 when the database is unavailable.",
+        "operationId": "readiness_check",
+        "responses": {
+          "200": {
+            "description": "Database connection is ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Readiness Check"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency or setting is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Agent identifier."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Agent status.",
+            "examples": [
+              "active"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "AgentResponse",
+        "examples": [
+          {
+            "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+            "status": "active"
+          }
+        ]
+      },
+      "AttemptResponse": {
+        "properties": {
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "description": "Biller attempt outcome.",
+            "examples": [
+              "completed"
+            ]
+          },
+          "biller_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biller Reference",
+            "description": "Biller reference."
+          },
+          "attempted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Attempted At",
+            "description": "UTC attempt time."
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "attempted_at"
+        ],
+        "title": "AttemptResponse",
+        "examples": [
+          {
+            "attempted_at": "2026-12-18T10:00:00Z",
+            "biller_reference": "E-1",
+            "result": "completed"
+          }
+        ]
+      },
+      "AuditResponse": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "title": "Actor",
+            "description": "Actor that caused the event.",
+            "examples": [
+              "system"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Audit reason.",
+            "examples": [
+              "Payment completed"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At",
+            "description": "UTC event time."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor",
+          "reason",
+          "occurred_at"
+        ],
+        "title": "AuditResponse",
+        "examples": [
+          {
+            "actor": "system",
+            "occurred_at": "2026-12-18T10:00:00Z",
+            "reason": "Payment completed"
+          }
+        ]
+      },
+      "BillerCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Biller display name.",
+            "examples": [
+              "ElectroCo"
+            ]
+          },
+          "adapter_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "title": "Adapter Key",
+            "description": "Stable lower-case key used in routes and config.",
+            "examples": [
+              "electroco"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "adapter_key"
+        ],
+        "title": "BillerCreate",
+        "examples": [
+          {
+            "adapter_key": "electroco",
+            "name": "ElectroCo"
+          }
+        ]
+      },
+      "BillerResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Biller identifier."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Biller display name.",
+            "examples": [
+              "ElectroCo"
+            ]
+          },
+          "adapter_key": {
+            "type": "string",
+            "title": "Adapter Key",
+            "description": "Stable adapter key.",
+            "examples": [
+              "electroco"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether the biller is active.",
+            "examples": [
+              true
+            ]
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceResponse"
+            },
+            "type": "array",
+            "title": "Services",
+            "description": "Active services for this biller."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "adapter_key",
+          "active",
+          "services"
+        ],
+        "title": "BillerResponse",
+        "examples": [
+          {
+            "active": true,
+            "adapter_key": "electroco",
+            "id": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a",
+            "name": "ElectroCo",
+            "services": [
+              {
+                "active": true,
+                "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+                "maximum_amount": "10000.00",
+                "minimum_amount": "5.00",
+                "name": "Electricity",
+                "required_inputs": []
+              }
+            ]
+          }
+        ]
+      },
+      "BillerUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "New biller display name.",
+            "examples": [
+              "ElectroCo"
+            ]
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active",
+            "description": "Enable or disable the biller in the public catalog."
+          }
+        },
+        "type": "object",
+        "title": "BillerUpdate",
+        "examples": [
+          {
+            "active": false
+          }
+        ]
+      },
+      "BlockUpdate": {
+        "properties": {
+          "blocked": {
+            "type": "boolean",
+            "title": "Blocked",
+            "description": "True blocks the customer; false unblocks."
+          }
+        },
+        "type": "object",
+        "required": [
+          "blocked"
+        ],
+        "title": "BlockUpdate",
+        "examples": [
+          {
+            "blocked": true
+          }
+        ]
+      },
+      "CallbackBody": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Reference",
+            "description": "Biller reference for the asynchronous payment.",
+            "examples": [
+              "T-1"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Status",
+            "description": "Biller status word: paid, completed, success, failed, refused, unknown or processing.",
+            "examples": [
+              "paid"
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Optional biller reason or message."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "status"
+        ],
+        "title": "CallbackBody",
+        "examples": [
+          {
+            "message": "Asynchronous result",
+            "reference": "T-1",
+            "status": "paid"
+          }
+        ]
+      },
+      "ConfigResponse": {
+        "properties": {
+          "fees": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Fees",
+            "description": "Current fee configuration."
+          },
+          "limits": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Limits",
+            "description": "Current payment limit configuration."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fees",
+          "limits"
+        ],
+        "title": "ConfigResponse",
+        "examples": [
+          {
+            "fees": {
+              "rules": {
+                "electroco": {
+                  "amount": "2.50",
+                  "type": "fixed"
+                }
+              }
+            },
+            "limits": {
+              "daily": {
+                "basic": "5000.00",
+                "verified": "30000.00"
+              },
+              "single_payment": {
+                "maximum": "10000.00",
+                "minimum": "5.00"
+              }
+            }
+          }
+        ]
+      },
+      "CustomerCreate": {
+        "properties": {
+          "verification_level": {
+            "type": "string",
+            "pattern": "^(basic|verified)$",
+            "title": "Verification Level",
+            "description": "Customer verification level used for daily payment limits.",
+            "default": "basic",
+            "examples": [
+              "basic"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "CustomerCreate",
+        "examples": [
+          {
+            "verification_level": "basic"
+          }
+        ]
+      },
+      "CustomerResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Customer identifier."
+          },
+          "verification_level": {
+            "type": "string",
+            "title": "Verification Level",
+            "description": "basic or verified.",
+            "examples": [
+              "basic"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "active or blocked.",
+            "examples": [
+              "active"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "verification_level",
+          "status"
+        ],
+        "title": "CustomerResponse",
+        "examples": [
+          {
+            "id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+            "status": "active",
+            "verification_level": "basic"
+          }
+        ]
+      },
+      "DailyLimits": {
+        "properties": {
+          "basic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basic",
+            "description": "Daily limit for basic accounts.",
+            "examples": [
+              "5000.00"
+            ]
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified",
+            "description": "Daily limit for verified accounts.",
+            "examples": [
+              "30000.00"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "DailyLimits",
+        "examples": [
+          {
+            "basic": "5000.00",
+            "verified": "30000.00"
+          }
+        ]
+      },
+      "DailyTotalsResponse": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "UTC report date.",
+            "examples": [
+              "2026-12-18"
+            ]
+          },
+          "total_payments": {
+            "type": "integer",
+            "title": "Total Payments",
+            "description": "Payments created on the day.",
+            "examples": [
+              2
+            ]
+          },
+          "completed_payments": {
+            "type": "integer",
+            "title": "Completed Payments",
+            "description": "Completed payments.",
+            "examples": [
+              1
+            ]
+          },
+          "failed_payments": {
+            "type": "integer",
+            "title": "Failed Payments",
+            "description": "Failed or refunded payments.",
+            "examples": [
+              1
+            ]
+          },
+          "unknown_payments": {
+            "type": "integer",
+            "title": "Unknown Payments",
+            "description": "Unknown payments.",
+            "examples": [
+              0
+            ]
+          },
+          "rejected_payments": {
+            "type": "integer",
+            "title": "Rejected Payments",
+            "description": "Rejected payments.",
+            "examples": [
+              0
+            ]
+          },
+          "fees_earned": {
+            "type": "string",
+            "title": "Fees Earned",
+            "description": "Fees from completed payments.",
+            "examples": [
+              "2.50"
+            ]
+          },
+          "commissions_paid": {
+            "type": "string",
+            "title": "Commissions Paid",
+            "description": "Agent commissions paid.",
+            "examples": [
+              "1.00"
+            ]
+          },
+          "failures_by_biller": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Failures By Biller",
+            "description": "Failed payment counts keyed by biller.",
+            "examples": [
+              {
+                "electroco": 1
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "total_payments",
+          "completed_payments",
+          "failed_payments",
+          "unknown_payments",
+          "rejected_payments",
+          "fees_earned",
+          "commissions_paid",
+          "failures_by_biller"
+        ],
+        "title": "DailyTotalsResponse",
+        "examples": [
+          {
+            "commissions_paid": "1.00",
+            "completed_payments": 1,
+            "date": "2026-12-18",
+            "failed_payments": 1,
+            "failures_by_biller": {
+              "electroco": 1
+            },
+            "fees_earned": "2.50",
+            "rejected_payments": 0,
+            "total_payments": 2,
+            "unknown_payments": 0
+          }
+        ]
+      },
+      "DifferenceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Difference row identifier."
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id",
+            "description": "Related payment id when known."
+          },
+          "difference": {
+            "type": "string",
+            "title": "Difference",
+            "description": "Human-readable mismatch description."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "difference"
+        ],
+        "title": "DifferenceResponse",
+        "examples": [
+          {
+            "difference": "Settlement says paid but PayLink payment is refunded",
+            "id": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+            "payment_id": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c"
+          }
+        ]
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "Human-readable error message.",
+            "examples": [
+              "Invalid name or password"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "description": "Shared error body returned by every failed request.",
+        "examples": [
+          {
+            "detail": "Invalid name or password"
+          }
+        ]
+      },
+      "FeesResponse": {
+        "properties": {
+          "rules": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules",
+            "description": "Fee rules per biller."
+          },
+          "default": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Default",
+            "description": "Default fee rule."
+          },
+          "promotion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion",
+            "description": "Active promotion."
+          },
+          "commission": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Commission",
+            "description": "Commission settings."
+          }
+        },
+        "type": "object",
+        "title": "FeesResponse",
+        "examples": [
+          {
+            "commission": {
+              "rate": "0.40"
+            },
+            "default": {
+              "type": "fixed",
+              "amount": "0.00"
+            },
+            "promotion": {
+              "biller_key": "aquaco",
+              "ends_at": "2026-12-31T23:59:59+00:00",
+              "fee": "0.00",
+              "starts_at": "2026-12-01T00:00:00+00:00"
+            },
+            "rules": {
+              "electroco": {
+                "amount": "2.50",
+                "type": "fixed"
+              }
+            }
+          }
+        ]
+      },
+      "FeesUpdate": {
+        "properties": {
+          "rules": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules",
+            "description": "Fee rule updates keyed by biller adapter key. Null removes a rule."
+          },
+          "default": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default",
+            "description": "Default fee rule for unknown billers."
+          },
+          "promotion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion",
+            "description": "Promotion settings (biller, UTC window, fee)."
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate",
+            "description": "Agent commission rate between 0 and 1.",
+            "examples": [
+              "0.40"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "FeesUpdate",
+        "examples": [
+          {
+            "commission_rate": "0.40",
+            "rules": {
+              "electroco": {
+                "amount": "2.50",
+                "type": "fixed"
+              }
+            }
+          }
+        ]
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "InquiryBody": {
+        "properties": {
+          "biller_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Biller Key",
+            "description": "Active biller adapter key.",
+            "examples": [
+              "electroco"
+            ]
+          },
+          "customer_inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Customer Inputs",
+            "description": "Biller input fields for the inquiry.",
+            "examples": [
+              {
+                "meter_number": "12345"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "biller_key"
+        ],
+        "title": "InquiryBody",
+        "examples": [
+          {
+            "biller_key": "electroco",
+            "customer_inputs": {
+              "meter_number": "12345"
+            }
+          }
+        ]
+      },
+      "InquiryResponse": {
+        "properties": {
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Bill amount returned by the biller.",
+            "examples": [
+              "350.00"
+            ]
+          },
+          "service_fee": {
+            "type": "string",
+            "title": "Service Fee",
+            "description": "Fee for paying this bill.",
+            "examples": [
+              "2.50"
+            ]
+          },
+          "total": {
+            "type": "string",
+            "title": "Total",
+            "description": "Amount plus fee.",
+            "examples": [
+              "352.50"
+            ]
+          },
+          "biller_reference": {
+            "type": "string",
+            "title": "Biller Reference",
+            "description": "Biller inquiry reference.",
+            "examples": [
+              "E-INQ"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "service_fee",
+          "total",
+          "biller_reference"
+        ],
+        "title": "InquiryResponse",
+        "examples": [
+          {
+            "amount": "350.00",
+            "biller_reference": "E-INQ",
+            "service_fee": "2.50",
+            "total": "352.50"
+          }
+        ]
+      },
+      "LedgerEntryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Ledger entry identifier."
+          },
+          "entry_type": {
+            "type": "string",
+            "title": "Entry Type",
+            "description": "Entry type: top_up, hold, release, capture, refund or commission.",
+            "examples": [
+              "top_up"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Entry amount in EGP.",
+            "examples": [
+              "500.00"
+            ]
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id",
+            "description": "Related payment id when applicable."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "UTC creation time."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "Human-readable ledger description.",
+            "examples": [
+              "Wallet top-up"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "entry_type",
+          "amount",
+          "created_at",
+          "description"
+        ],
+        "title": "LedgerEntryResponse",
+        "examples": [
+          {
+            "amount": "500.00",
+            "created_at": "2026-12-18T10:00:00Z",
+            "description": "Wallet top-up",
+            "entry_type": "top_up",
+            "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f2a3b4c5d"
+          }
+        ]
+      },
+      "LimitsResponse": {
+        "properties": {
+          "single_payment": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Single Payment",
+            "description": "Current single payment range."
+          },
+          "daily": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Daily",
+            "description": "Current daily limits by level."
+          }
+        },
+        "type": "object",
+        "required": [
+          "single_payment",
+          "daily"
+        ],
+        "title": "LimitsResponse",
+        "examples": [
+          {
+            "daily": {
+              "basic": "5000.00",
+              "verified": "30000.00"
+            },
+            "single_payment": {
+              "maximum": "10000.00",
+              "minimum": "5.00"
+            }
+          }
+        ]
+      },
+      "LimitsUpdate": {
+        "properties": {
+          "single_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SinglePaymentLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Single payment range update."
+          },
+          "daily": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyLimits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Daily limit update."
+          }
+        },
+        "type": "object",
+        "title": "LimitsUpdate",
+        "examples": [
+          {
+            "daily": {
+              "basic": "5000.00",
+              "verified": "30000.00"
+            },
+            "single_payment": {
+              "maximum": "10000.00",
+              "minimum": "5.00"
+            }
+          }
+        ]
+      },
+      "PaymentCreate": {
+        "properties": {
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id",
+            "description": "Customer to pay for. Normal users are bound to the token user id; sending another id returns 403. Admin may choose a customer."
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id",
+            "description": "Biller service identifier to pay."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount",
+            "description": "Payment amount in EGP, a positive value with at most 2 decimals.",
+            "examples": [
+              "100.00"
+            ]
+          },
+          "customer_inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Customer Inputs",
+            "description": "Biller-required inputs such as meter_number.",
+            "examples": [
+              {
+                "meter_number": "12345"
+              }
+            ]
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id",
+            "description": "Agent collecting the payment. Only the matching agent token or admin may set it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_id",
+          "amount"
+        ],
+        "title": "PaymentCreate",
+        "examples": [
+          {
+            "amount": "100.00",
+            "customer_inputs": {
+              "meter_number": "12345"
+            },
+            "service_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+          }
+        ]
+      },
+      "PaymentHistoryResponse": {
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/PaymentResponse",
+            "description": "Current payment state."
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptResponse"
+            },
+            "type": "array",
+            "title": "Attempts",
+            "description": "Biller attempts in time order."
+          },
+          "audit": {
+            "items": {
+              "$ref": "#/components/schemas/AuditResponse"
+            },
+            "type": "array",
+            "title": "Audit",
+            "description": "Audit trail for this payment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment",
+          "attempts",
+          "audit"
+        ],
+        "title": "PaymentHistoryResponse",
+        "examples": [
+          {
+            "attempts": [
+              {
+                "attempted_at": "2026-12-18T10:00:00Z",
+                "biller_reference": "E-1",
+                "result": "completed"
+              }
+            ],
+            "audit": [
+              {
+                "actor": "system",
+                "occurred_at": "2026-12-18T10:00:00Z",
+                "reason": "Payment completed"
+              }
+            ],
+            "payment": {
+              "amount": "100.00",
+              "biller_reference": "E-1",
+              "fee": "2.50",
+              "id": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
+              "reference": "PL-ABC123DEF456",
+              "state": "completed"
+            }
+          }
+        ]
+      },
+      "PaymentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Payment identifier."
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "Public payment reference.",
+            "examples": [
+              "PL-ABC123DEF456"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "Payment state.",
+            "examples": [
+              "completed"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Payment amount in EGP.",
+            "examples": [
+              "100.00"
+            ]
+          },
+          "fee": {
+            "type": "string",
+            "title": "Fee",
+            "description": "Service fee in EGP.",
+            "examples": [
+              "2.50"
+            ]
+          },
+          "biller_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biller Reference",
+            "description": "Reference returned by the biller.",
+            "examples": [
+              "E-1"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Rejection, failure or retry reason when present."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "state",
+          "amount",
+          "fee"
+        ],
+        "title": "PaymentResponse",
+        "examples": [
+          {
+            "amount": "100.00",
+            "biller_reference": "E-1",
+            "fee": "2.50",
+            "id": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
+            "reference": "PL-ABC123DEF456",
+            "state": "completed"
+          }
+        ]
+      },
+      "RefundRequestBody": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Why the refund is requested.",
+            "examples": [
+              "Paid twice"
+            ]
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id",
+            "description": "Agent token id for agent-assisted refunds."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Optional partial refund amount in EGP. Must not exceed amount plus fee.",
+            "examples": [
+              "100.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RefundRequestBody",
+        "examples": [
+          {
+            "amount": "100.00",
+            "reason": "Paid twice"
+          }
+        ]
+      },
+      "RefundRequestResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Refund request identifier."
+          },
+          "payment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Payment Id",
+            "description": "Related payment id."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Request reason.",
+            "examples": [
+              "Paid twice"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "pending, approved or rejected.",
+            "examples": [
+              "pending"
+            ]
+          },
+          "requested_by_customer_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Customer Id",
+            "description": "Requesting customer."
+          },
+          "requested_by_agent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Agent Id",
+            "description": "Requesting agent."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Refund amount in EGP."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "payment_id",
+          "reason",
+          "status"
+        ],
+        "title": "RefundRequestResponse",
+        "examples": [
+          {
+            "amount": "100.00",
+            "id": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+            "payment_id": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
+            "reason": "Paid twice",
+            "requested_by_customer_id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+            "status": "pending"
+          }
+        ]
+      },
+      "RefundReviewBody": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve",
+            "description": "True approves and credits the wallet; false rejects."
+          },
+          "reviewer": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Reviewer",
+            "description": "Name of the reviewing support agent.",
+            "default": "support",
+            "examples": [
+              "support-1"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "title": "RefundReviewBody",
+        "examples": [
+          {
+            "approve": true,
+            "reviewer": "support-1"
+          }
+        ]
+      },
+      "RegisterRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Name",
+            "description": "Unique account name used to log in. Comparison is case-insensitive.",
+            "examples": [
+              "Ahmed Hassan"
+            ]
+          },
+          "mobile": {
+            "type": "string",
+            "maxLength": 20,
+            "pattern": "^01[0125][0-9]{8}$",
+            "title": "Mobile",
+            "description": "Egyptian mobile number. Spaces and dashes are removed, then the configured pattern is checked. Stored in normalized digit form.",
+            "examples": [
+              "01012345678"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "description": "Account password. Must meet the configured length and complexity rules. Never stored or logged in plain text.",
+            "examples": [
+              "Strong#Pass1"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "mobile",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "examples": [
+          {
+            "mobile": "01012345678",
+            "name": "Ahmed Hassan",
+            "password": "Strong#Pass1"
+          }
+        ]
+      },
+      "RegisterResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "New user identifier."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name.",
+            "examples": [
+              "Ahmed Hassan"
+            ]
+          },
+          "mobile": {
+            "type": "string",
+            "title": "Mobile",
+            "description": "Normalized mobile number.",
+            "examples": [
+              "01012345678"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "Always the configured basic role.",
+            "examples": [
+              "basic"
+            ]
+          },
+          "wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Wallet Id",
+            "description": "Wallet opened automatically for the new user."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "mobile",
+          "role",
+          "wallet_id"
+        ],
+        "title": "RegisterResponse",
+        "examples": [
+          {
+            "id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+            "mobile": "01012345678",
+            "name": "Ahmed Hassan",
+            "role": "basic",
+            "wallet_id": "7c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+          }
+        ]
+      },
+      "RequiredInputCreate": {
+        "properties": {
+          "field_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Field Name",
+            "description": "Input key the payment must include.",
+            "examples": [
+              "meter_number"
+            ]
+          },
+          "data_type": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Data Type",
+            "description": "Value type label, for example string or number.",
+            "examples": [
+              "string"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "field_name",
+          "data_type"
+        ],
+        "title": "RequiredInputCreate",
+        "examples": [
+          {
+            "data_type": "string",
+            "field_name": "meter_number"
+          }
+        ]
+      },
+      "RequiredInputResponse": {
+        "properties": {
+          "field_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Field Name",
+            "description": "Input key the payment must include.",
+            "examples": [
+              "meter_number"
+            ]
+          },
+          "data_type": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Data Type",
+            "description": "Value type label, for example string or number.",
+            "examples": [
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Required input identifier."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field_name",
+          "data_type",
+          "id"
+        ],
+        "title": "RequiredInputResponse",
+        "examples": [
+          {
+            "data_type": "string",
+            "field_name": "meter_number",
+            "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+          }
+        ]
+      },
+      "ServiceCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Service display name.",
+            "examples": [
+              "Electricity"
+            ]
+          },
+          "minimum_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Minimum Amount",
+            "description": "Minimum bill amount in EGP.",
+            "examples": [
+              "5.00"
+            ]
+          },
+          "maximum_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Maximum Amount",
+            "description": "Maximum bill amount in EGP.",
+            "examples": [
+              "10000.00"
+            ]
+          },
+          "required_inputs": {
+            "items": {
+              "$ref": "#/components/schemas/RequiredInputCreate"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Required Inputs",
+            "description": "Customer inputs that every payment for this service must include."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "minimum_amount",
+          "maximum_amount"
+        ],
+        "title": "ServiceCreate",
+        "examples": [
+          {
+            "maximum_amount": "10000.00",
+            "minimum_amount": "5.00",
+            "name": "Electricity",
+            "required_inputs": [
+              {
+                "data_type": "string",
+                "field_name": "meter_number"
+              }
+            ]
+          }
+        ]
+      },
+      "ServiceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Service identifier."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Service display name.",
+            "examples": [
+              "Electricity"
+            ]
+          },
+          "minimum_amount": {
+            "type": "string",
+            "title": "Minimum Amount",
+            "description": "Minimum bill amount in EGP.",
+            "examples": [
+              "5.00"
+            ]
+          },
+          "maximum_amount": {
+            "type": "string",
+            "title": "Maximum Amount",
+            "description": "Maximum bill amount in EGP.",
+            "examples": [
+              "10000.00"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Whether the service is listed publicly.",
+            "examples": [
+              true
+            ]
+          },
+          "required_inputs": {
+            "items": {
+              "$ref": "#/components/schemas/RequiredInputResponse"
+            },
+            "type": "array",
+            "title": "Required Inputs",
+            "description": "Inputs every payment for this service must include."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "minimum_amount",
+          "maximum_amount",
+          "active",
+          "required_inputs"
+        ],
+        "title": "ServiceResponse",
+        "examples": [
+          {
+            "active": true,
+            "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+            "maximum_amount": "10000.00",
+            "minimum_amount": "5.00",
+            "name": "Electricity",
+            "required_inputs": [
+              {
+                "data_type": "string",
+                "field_name": "meter_number",
+                "id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+              }
+            ]
+          }
+        ]
+      },
+      "ServiceUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "New service name."
+          },
+          "minimum_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Amount",
+            "description": "New minimum amount in EGP.",
+            "examples": [
+              "5.00"
+            ]
+          },
+          "maximum_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Amount",
+            "description": "New maximum amount in EGP.",
+            "examples": [
+              "10000.00"
+            ]
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active",
+            "description": "Enable or disable the service in the public catalog."
+          }
+        },
+        "type": "object",
+        "title": "ServiceUpdate",
+        "examples": [
+          {
+            "active": false
+          }
+        ]
+      },
+      "SettlementRunRequest": {
+        "properties": {
+          "biller_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Biller Key",
+            "description": "Biller adapter key to reconcile.",
+            "examples": [
+              "electroco"
+            ]
+          },
+          "settlement_file": {
+            "type": "string",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Settlement File",
+            "description": "CSV settlement file content with reference and status columns.",
+            "examples": [
+              "reference,status\nPL-ABC123DEF456,paid\n"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "biller_key",
+          "settlement_file"
+        ],
+        "title": "SettlementRunRequest",
+        "examples": [
+          {
+            "biller_key": "electroco",
+            "settlement_file": "reference,status\nPL-ABC123DEF456,paid\n"
+          }
+        ]
+      },
+      "SettlementRunResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Settlement run identifier."
+          },
+          "biller_key": {
+            "type": "string",
+            "title": "Biller Key",
+            "description": "Reconciled biller key.",
+            "examples": [
+              "electroco"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "matched or differences_found.",
+            "examples": [
+              "matched"
+            ]
+          },
+          "run_date": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Run Date",
+            "description": "UTC time the run started."
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/DifferenceResponse"
+            },
+            "type": "array",
+            "title": "Differences",
+            "description": "Found differences, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "biller_key",
+          "status",
+          "run_date",
+          "differences"
+        ],
+        "title": "SettlementRunResponse",
+        "examples": [
+          {
+            "biller_key": "electroco",
+            "differences": [],
+            "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+            "run_date": "2026-12-18T10:00:00Z",
+            "status": "matched"
+          }
+        ]
+      },
+      "SinglePaymentLimit": {
+        "properties": {
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum",
+            "description": "Minimum single payment in EGP.",
+            "examples": [
+              "5.00"
+            ]
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum",
+            "description": "Maximum single payment in EGP.",
+            "examples": [
+              "10000.00"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "SinglePaymentLimit",
+        "examples": [
+          {
+            "maximum": "10000.00",
+            "minimum": "5.00"
+          }
+        ]
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "Signed JWT access token."
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "description": "Token type for the Authorization header.",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Token lifetime in seconds.",
+            "examples": [
+              3600
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserPublic",
+            "description": "Public account data of the logged-in user."
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in",
+          "user"
+        ],
+        "title": "TokenResponse",
+        "examples": [
+          {
+            "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.signature",
+            "expires_in": 3600,
+            "token_type": "bearer",
+            "user": {
+              "id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+              "mobile": "01012345678",
+              "name": "Ahmed Hassan",
+              "role": "basic"
+            }
+          }
+        ]
+      },
+      "TopUpCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount",
+            "description": "Positive top-up amount with at most 2 decimal places.",
+            "examples": [
+              "500.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "TopUpCreate",
+        "examples": [
+          {
+            "amount": "500.00"
+          }
+        ]
+      },
+      "TopUpResponse": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "New ledger entry identifier."
+          },
+          "wallet_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Wallet Id",
+            "description": "Wallet identifier."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Top-up amount in EGP.",
+            "examples": [
+              "500.00"
+            ]
+          },
+          "total": {
+            "type": "string",
+            "title": "Total",
+            "description": "New total balance.",
+            "examples": [
+              "500.00"
+            ]
+          },
+          "held": {
+            "type": "string",
+            "title": "Held",
+            "description": "Held amount.",
+            "examples": [
+              "0.00"
+            ]
+          },
+          "available": {
+            "type": "string",
+            "title": "Available",
+            "description": "Available amount.",
+            "examples": [
+              "500.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "wallet_id",
+          "amount",
+          "total",
+          "held",
+          "available"
+        ],
+        "title": "TopUpResponse",
+        "examples": [
+          {
+            "amount": "500.00",
+            "available": "500.00",
+            "entry_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f2a3b4c5d",
+            "held": "0.00",
+            "total": "500.00",
+            "wallet_id": "7c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+          }
+        ]
+      },
+      "UserPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "User identifier. Also used as the wallet owner id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name.",
+            "examples": [
+              "Ahmed Hassan"
+            ]
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile",
+            "description": "Normalized mobile number. Null for the seeded admin account.",
+            "examples": [
+              "01012345678"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "Account role: basic (user) or admin.",
+            "examples": [
+              "basic"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "UserPublic",
+        "examples": [
+          {
+            "id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+            "mobile": "01012345678",
+            "name": "Ahmed Hassan",
+            "role": "basic"
+          }
+        ]
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerificationUpdate": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "pattern": "^verified$",
+            "title": "Level",
+            "description": "Only verified is accepted; upgrades the customer level.",
+            "examples": [
+              "verified"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "title": "VerificationUpdate",
+        "examples": [
+          {
+            "level": "verified"
+          }
+        ]
+      },
+      "WalletCreate": {
+        "properties": {
+          "owner_type": {
+            "type": "string",
+            "pattern": "^(customer|agent)$",
+            "title": "Owner Type",
+            "description": "Owner kind. A normal user may only open a customer wallet for themself.",
+            "examples": [
+              "customer"
+            ]
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Owner Id",
+            "description": "Owner identifier. Must match the token user for non-admin callers."
+          }
+        },
+        "type": "object",
+        "required": [
+          "owner_type",
+          "owner_id"
+        ],
+        "title": "WalletCreate",
+        "examples": [
+          {
+            "owner_id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+            "owner_type": "customer"
+          }
+        ]
+      },
+      "WalletResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Wallet identifier."
+          },
+          "owner_type": {
+            "type": "string",
+            "title": "Owner Type",
+            "description": "customer or agent.",
+            "examples": [
+              "customer"
+            ]
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Owner Id",
+            "description": "Owner identifier."
+          },
+          "total": {
+            "type": "string",
+            "title": "Total",
+            "description": "Ledger total balance in EGP.",
+            "examples": [
+              "500.00"
+            ]
+          },
+          "held": {
+            "type": "string",
+            "title": "Held",
+            "description": "Amount reserved by holds in EGP.",
+            "examples": [
+              "0.00"
+            ]
+          },
+          "available": {
+            "type": "string",
+            "title": "Available",
+            "description": "Total minus held in EGP.",
+            "examples": [
+              "500.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "owner_type",
+          "owner_id",
+          "total",
+          "held",
+          "available"
+        ],
+        "title": "WalletResponse",
+        "examples": [
+          {
+            "available": "500.00",
+            "held": "0.00",
+            "id": "7c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f",
+            "owner_id": "0b6f1a52-6f2a-4d3b-8f7e-1a2b3c4d5e6f",
+            "owner_type": "customer",
+            "total": "500.00"
+          }
+        ]
+      }
+    },
+    "securitySchemes": {
+      "OAuth2PasswordBearer": {
+        "type": "oauth2",
+        "flows": {
+          "password": {
+            "scopes": {},
+            "tokenUrl": "/auth/login"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Public registration and login. Returns a Bearer JWT used by every protected endpoint."
+    },
+    {
+      "name": "Wallet & Fees",
+      "description": "Customer records, wallets, ledger entries and top-ups. Users see only their own wallet."
+    },
+    {
+      "name": "Billers",
+      "description": "Active biller catalog, services and internal biller callbacks."
+    },
+    {
+      "name": "Payments & Fraud",
+      "description": "Bill inquiry, payments (with Idempotency-Key), payment status, history and refund requests."
+    },
+    {
+      "name": "Notifications & Reconciliation",
+      "description": "Settlement reconciliation runs and their differences. Admin only."
+    },
+    {
+      "name": "Admin",
+      "description": "Admin-only operations: customers, agents, biller management, fee/limit config, refund review and reports. Admin role required."
+    },
+    {
+      "name": "Health",
+      "description": "Public liveness and database readiness probes."
+    }
+  ]
+}

@@ -2,6 +2,10 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("ELECTROCO_V2_SIGNING_SECRET", "test-electroco-signing-secret")
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-0123456789abcdef")
+os.environ.setdefault("ADMIN_NAME", "admin")
+os.environ.setdefault("ADMIN_PASSWORD", "Admin#Pass123")
+os.environ.setdefault("TOKEN_EXPIRY_MINUTES", "60")
 
 from collections.abc import Iterator  # noqa: E402
 

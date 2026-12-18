@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,15 +7,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from paylink.auth import make_principal_token
 from paylink.database import Base, get_db_session
 from paylink.main import app
 
-ADMIN_TOKEN = "test-admin-token"
+ADMIN_ID = UUID("00000000-0000-0000-0000-0000000000ad")
 
 
 @pytest.fixture
-def client(monkeypatch) -> Iterator[TestClient]:
-    monkeypatch.setenv("PAYLINK_ADMIN_TOKEN", ADMIN_TOKEN)
+def client() -> Iterator[TestClient]:
     test_engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -29,15 +30,15 @@ def client(monkeypatch) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_db_session] = override_session
     try:
-        with TestClient(app) as test_client:
-            yield test_client
+        test_client = TestClient(app)
+        yield test_client
     finally:
         app.dependency_overrides.clear()
         test_engine.dispose()
 
 
 def _admin_headers() -> dict[str, str]:
-    return {"X-Admin-Token": ADMIN_TOKEN}
+    return {"Authorization": f"Bearer {make_principal_token(ADMIN_ID, 'admin')}"}
 
 
 def test_catalog_admin_can_create_biller_service_and_required_inputs(
@@ -63,7 +64,7 @@ def test_catalog_admin_can_create_biller_service_and_required_inputs(
     assert service_response.status_code == 201
     assert service_response.json()["required_inputs"][0]["field_name"] == "meter_number"
 
-    catalog_response = client.get("/billers")
+    catalog_response = client.get("/billers", headers=_admin_headers())
     assert catalog_response.status_code == 200
     assert catalog_response.json()[0]["adapter_key"] == "electroco"
     assert catalog_response.json()[0]["services"][0]["name"] == "Electricity"
@@ -76,7 +77,7 @@ def test_catalog_rejects_unauthorized_admin_requests(client: TestClient) -> None
     )
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "Invalid administrator credentials"}
+    assert response.json() == {"detail": "Not authenticated"}
 
 
 def test_catalog_rejects_duplicate_billers(client: TestClient) -> None:
@@ -112,7 +113,7 @@ def test_catalog_hides_disabled_billers_and_services(client: TestClient) -> None
         json={"active": False},
     )
     assert disabled_service.status_code == 200
-    assert client.get("/billers/electroco").json()["services"] == []
+    assert client.get("/billers/electroco", headers=_admin_headers()).json()["services"] == []
 
     disabled_biller = client.patch(
         "/admin/billers/electroco",
@@ -120,8 +121,8 @@ def test_catalog_hides_disabled_billers_and_services(client: TestClient) -> None
         json={"active": False},
     )
     assert disabled_biller.status_code == 200
-    assert client.get("/billers/electroco").status_code == 404
-    assert client.get("/billers").json() == []
+    assert client.get("/billers/electroco", headers=_admin_headers()).status_code == 404
+    assert client.get("/billers", headers=_admin_headers()).json() == []
 
 
 def test_catalog_rejects_invalid_service_amount_ranges(client: TestClient) -> None:
@@ -209,14 +210,11 @@ def test_catalog_admin_errors_for_unknown_and_invalid_updates(client: TestClient
     assert duplicate_inputs.status_code == 422
 
 
-def test_catalog_admin_api_fails_explicitly_when_not_configured(
-    monkeypatch,
-) -> None:
-    monkeypatch.delenv("PAYLINK_ADMIN_TOKEN", raising=False)
+def test_catalog_admin_api_requires_a_bearer_token() -> None:
     response = TestClient(app).post(
         "/admin/billers",
         json={"name": "ElectroCo", "adapter_key": "electroco"},
     )
 
-    assert response.status_code == 503
-    assert response.json() == {"detail": "Catalog administration is not configured"}
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Not authenticated"}

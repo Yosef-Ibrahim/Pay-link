@@ -16,6 +16,7 @@ EXPECTED_SCHEMA_TABLES = {
     "fee_rules",
     "idempotency_records",
     "ledger_entries",
+    "login_attempts",
     "notifications",
     "payment_attempts",
     "payments",
@@ -24,6 +25,7 @@ EXPECTED_SCHEMA_TABLES = {
     "refund_requests",
     "required_inputs",
     "settlement_runs",
+    "users",
     "wallets",
 }
 
@@ -62,10 +64,12 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         assert "body" in {column["name"] for column in inspector.get_columns("notifications")}
         refund_columns = {column["name"] for column in inspector.get_columns("refund_requests")}
         assert {"requested_by_customer_id", "requested_by_agent_id", "amount"} <= refund_columns
+        user_columns = {column["name"] for column in inspector.get_columns("users")}
+        assert {"name_normalized", "mobile", "password_hash", "role"} <= user_columns
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0006_limits_refund"
+                == "0007_auth"
             )
             adapter_keys = {
                 row[0]
@@ -96,7 +100,7 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0006_limits_refund"
+                == "0007_auth"
             )
     finally:
         engine.dispose()

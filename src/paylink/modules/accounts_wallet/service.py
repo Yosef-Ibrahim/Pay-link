@@ -13,13 +13,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from paylink.audit import record_audit
-from paylink.modules.accounts_wallet.models import LedgerEntryRecord, WalletRecord
+from paylink.modules.accounts_wallet.models import (
+    CustomerRecord,
+    LedgerEntryRecord,
+    WalletRecord,
+)
 from paylink.money import money, require_positive_money
 
 CREDIT_TYPES = ("top_up", "refund", "commission")
@@ -34,6 +38,24 @@ class WalletNotFound(Exception):
 
 class InsufficientFunds(Exception):
     pass
+
+
+def create_customer(
+    session: Session,
+    *,
+    customer_id: UUID | None = None,
+    verification_level: str = "basic",
+    status: str = "active",
+) -> CustomerRecord:
+    """Create a customer row through the accounts module interface."""
+    customer = CustomerRecord(
+        id=customer_id or uuid4(),
+        verification_level=verification_level,
+        status=status,
+    )
+    session.add(customer)
+    session.flush()
+    return customer
 
 
 @dataclass(frozen=True)

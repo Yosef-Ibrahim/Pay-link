@@ -11,6 +11,7 @@ from paylink.modules.accounts_wallet.models import (
     RefundRequestRecord,
     WalletRecord,
 )
+from paylink.modules.auth.models import LoginAttemptRecord, UserRecord
 from paylink.modules.biller_catalog.models import (
     BillerRecord,
     BillerServiceRecord,
@@ -39,6 +40,7 @@ __all__ = [
     "EventOutboxRecord",
     "IdempotencyRecord",
     "LedgerEntryRecord",
+    "LoginAttemptRecord",
     "NotificationRecord",
     "PaymentAttemptRecord",
     "PaymentRecord",
@@ -47,5 +49,6 @@ __all__ = [
     "RefundRequestRecord",
     "RequiredInputRecord",
     "SettlementRunRecord",
+    "UserRecord",
     "WalletRecord",
 ]

@@ -28,7 +28,11 @@ from paylink.modules.biller_integration.factory import BillerAdapterFactory
 from paylink.modules.payment_processing.models import PaymentRecord
 from paylink.runtime import Runtime
 
-ADMIN_TOKEN = "test-admin-token"
+ADMIN_ID = UUID("00000000-0000-0000-0000-0000000000ad")
+
+
+def _admin() -> dict[str, str]:
+    return {"Authorization": "Bearer " + make_principal_token(ADMIN_ID, "admin")}
 
 
 class StubAdapter:
@@ -57,7 +61,6 @@ class RecordingSender:
 
 @pytest.fixture
 def api(config: Config, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
-    monkeypatch.setenv("PAYLINK_ADMIN_TOKEN", ADMIN_TOKEN)
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -78,17 +81,19 @@ def api(config: Config, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNames
 
     app.dependency_overrides[get_db_session] = override_session
     app.dependency_overrides[get_runtime] = lambda: runtime
+    client = TestClient(app)
+    client.headers.update(_admin())
     try:
         yield SimpleNamespace(
-            client=TestClient(app), adapter=adapter, runtime=runtime, factory=factory
+            client=client,
+            anonymous=TestClient(app),
+            adapter=adapter,
+            runtime=runtime,
+            factory=factory,
         )
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
-
-
-def _admin() -> dict[str, str]:
-    return {"X-Admin-Token": ADMIN_TOKEN}
 
 
 def _setup(api: SimpleNamespace) -> tuple[UUID, UUID, UUID]:
@@ -334,7 +339,7 @@ def test_reconciliation_endpoint_reports_differences(api: SimpleNamespace) -> No
 
 
 def test_admin_routes_require_the_token(api: SimpleNamespace) -> None:
-    response = api.client.post(
+    response = api.anonymous.post(
         "/admin/reconciliation/runs",
         json={"biller_key": "electroco", "settlement_file": "reference,status\n"},
     )
@@ -392,7 +397,7 @@ def test_wallet_routes_validate_owner_amount_and_missing_wallet(api: SimpleNames
 
 def test_admin_can_create_an_agent_and_open_its_wallet(api: SimpleNamespace) -> None:
     client = api.client
-    unauthorized = client.post("/admin/agents")
+    unauthorized = api.anonymous.post("/admin/agents")
     created = client.post("/admin/agents", headers=_admin())
 
     assert unauthorized.status_code == 401
@@ -481,7 +486,7 @@ def test_daily_totals_report_lists_fees_commissions_and_failures(
         "commissions_paid": "1.00",
         "failures_by_biller": {"electroco": 1},
     }
-    assert api.client.get(f"/admin/reports/daily?date={today}").status_code == 401
+    assert api.anonymous.get(f"/admin/reports/daily?date={today}").status_code == 401
 
 
 def test_admin_catalog_and_reconciliation_actions_are_audited(api: SimpleNamespace) -> None:
@@ -507,12 +512,10 @@ def test_admin_catalog_and_reconciliation_actions_are_audited(api: SimpleNamespa
 
 def test_customer_authentication_and_transaction_ownership(
     api: SimpleNamespace,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ids = _setup(api)
-    monkeypatch.setenv("PAYLINK_CUSTOMER_TOKEN_SECRET", "test-customer-secret")
     customer_id, wallet_id, _ = ids
-    token = make_principal_token(customer_id, "customer", secret="test-customer-secret")
+    token = make_principal_token(customer_id, "basic")
     bearer = {"Authorization": f"Bearer {token}"}
 
     assert api.client.get(f"/customers/{customer_id}", headers=bearer).status_code == 200
@@ -527,12 +530,11 @@ def test_customer_authentication_and_transaction_ownership(
         ).status_code
         == 403
     )
-    assert api.client.get(f"/customers/{customer_id}").status_code == 401
+    assert api.anonymous.get(f"/customers/{customer_id}").status_code == 401
 
     expired = make_principal_token(
         customer_id,
-        "customer",
-        secret="test-customer-secret",
+        "basic",
         ttl_seconds=-1,
     )
     assert (
@@ -546,10 +548,8 @@ def test_customer_authentication_and_transaction_ownership(
 
 def test_agent_refund_requires_relationship_and_rejects_invalid_amount(
     api: SimpleNamespace,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ids = _setup(api)
-    monkeypatch.setenv("PAYLINK_CUSTOMER_TOKEN_SECRET", "test-customer-secret")
     customer_id, _, service_id = ids
 
     agent_response = api.client.post(
@@ -570,11 +570,7 @@ def test_agent_refund_requires_relationship_and_rejects_invalid_amount(
         == 201
     )
 
-    agent_token = make_principal_token(
-        agent_id,
-        "agent",
-        secret="test-customer-secret",
-    )
+    agent_token = make_principal_token(agent_id, "agent")
     payment_response = api.client.post(
         "/payments",
         headers={"Authorization": f"Bearer {agent_token}"},

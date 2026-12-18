@@ -8,18 +8,19 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
+from paylink.api_docs import error_responses
 from paylink.audit import record_audit
-from paylink.auth import require_admin_token
+from paylink.auth import Principal, require_admin
 from paylink.config import Config, ConfigError, get_config, update_yaml_section
 from paylink.database import get_db_session
 from paylink.modules.fees_commissions.engine import FeeEngine
 from paylink.modules.fees_commissions.rules import build_rule
 from paylink.modules.payment_processing.fraud import FraudChain
 
-router = APIRouter(prefix="/admin/config", tags=["configuration"])
+router = APIRouter(prefix="/admin/config", tags=["Admin"])
 
 
 def _money(value: Decimal, field: str) -> Decimal:
@@ -31,8 +32,15 @@ def _money(value: Decimal, field: str) -> Decimal:
 
 
 class SinglePaymentLimit(BaseModel):
-    minimum: Decimal | None = None
-    maximum: Decimal | None = None
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"minimum": "5.00", "maximum": "10000.00"}]}
+    )
+    minimum: Decimal | None = Field(
+        default=None, description="Minimum single payment in EGP.", examples=["5.00"]
+    )
+    maximum: Decimal | None = Field(
+        default=None, description="Maximum single payment in EGP.", examples=["10000.00"]
+    )
 
     @field_validator("minimum", "maximum")
     @classmethod
@@ -41,8 +49,15 @@ class SinglePaymentLimit(BaseModel):
 
 
 class DailyLimits(BaseModel):
-    basic: Decimal | None = None
-    verified: Decimal | None = None
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"basic": "5000.00", "verified": "30000.00"}]}
+    )
+    basic: Decimal | None = Field(
+        default=None, description="Daily limit for basic accounts.", examples=["5000.00"]
+    )
+    verified: Decimal | None = Field(
+        default=None, description="Daily limit for verified accounts.", examples=["30000.00"]
+    )
 
     @field_validator("basic", "verified")
     @classmethod
@@ -56,8 +71,20 @@ class DailyLimits(BaseModel):
 
 
 class LimitsUpdate(BaseModel):
-    single_payment: SinglePaymentLimit | None = None
-    daily: DailyLimits | None = None
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "single_payment": {"minimum": "5.00", "maximum": "10000.00"},
+                    "daily": {"basic": "5000.00", "verified": "30000.00"},
+                }
+            ]
+        }
+    )
+    single_payment: SinglePaymentLimit | None = Field(
+        default=None, description="Single payment range update."
+    )
+    daily: DailyLimits | None = Field(default=None, description="Daily limit update.")
 
     @model_validator(mode="after")
     def require_change(self) -> LimitsUpdate:
@@ -67,10 +94,29 @@ class LimitsUpdate(BaseModel):
 
 
 class FeesUpdate(BaseModel):
-    rules: dict[str, dict[str, Any] | None] | None = None
-    default: dict[str, Any] | None = None
-    promotion: dict[str, Any] | None = None
-    commission_rate: Decimal | None = None
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "rules": {"electroco": {"type": "fixed", "amount": "2.50"}},
+                    "commission_rate": "0.40",
+                }
+            ]
+        }
+    )
+    rules: dict[str, dict[str, Any] | None] | None = Field(
+        default=None,
+        description="Fee rule updates keyed by biller adapter key. Null removes a rule.",
+    )
+    default: dict[str, Any] | None = Field(
+        default=None, description="Default fee rule for unknown billers."
+    )
+    promotion: dict[str, Any] | None = Field(
+        default=None, description="Promotion settings (biller, UTC window, fee)."
+    )
+    commission_rate: Decimal | None = Field(
+        default=None, description="Agent commission rate between 0 and 1.", examples=["0.40"]
+    )
 
     @model_validator(mode="after")
     def require_change(self) -> FeesUpdate:
@@ -84,25 +130,101 @@ class FeesUpdate(BaseModel):
         return self
 
 
+class ConfigResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "fees": {"rules": {"electroco": {"type": "fixed", "amount": "2.50"}}},
+                    "limits": {
+                        "single_payment": {"minimum": "5.00", "maximum": "10000.00"},
+                        "daily": {"basic": "5000.00", "verified": "30000.00"},
+                    },
+                }
+            ]
+        }
+    )
+    fees: dict[str, Any] = Field(description="Current fee configuration.")
+    limits: dict[str, Any] = Field(description="Current payment limit configuration.")
+
+
+class LimitsResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "single_payment": {"minimum": "5.00", "maximum": "10000.00"},
+                    "daily": {"basic": "5000.00", "verified": "30000.00"},
+                }
+            ]
+        }
+    )
+    single_payment: dict[str, Any] = Field(description="Current single payment range.")
+    daily: dict[str, Any] = Field(description="Current daily limits by level.")
+
+
+class FeesResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "rules": {"electroco": {"type": "fixed", "amount": "2.50"}},
+                    "default": {"type": "fixed", "amount": "0.00"},
+                    "promotion": {
+                        "biller_key": "aquaco",
+                        "starts_at": "2026-12-01T00:00:00+00:00",
+                        "ends_at": "2026-12-31T23:59:59+00:00",
+                        "fee": "0.00",
+                    },
+                    "commission": {"rate": "0.40"},
+                }
+            ]
+        }
+    )
+    rules: dict[str, Any] = Field(default_factory=dict, description="Fee rules per biller.")
+    default: dict[str, Any] = Field(default_factory=dict, description="Default fee rule.")
+    promotion: dict[str, Any] | None = Field(default=None, description="Active promotion.")
+    commission: dict[str, Any] = Field(default_factory=dict, description="Commission settings.")
+
+
 def _config_error(error: Exception) -> HTTPException:
     return HTTPException(status_code=422, detail=str(error))
 
 
-@router.get("")
-def read_config(_actor: str = Depends(require_admin_token)) -> dict[str, Any]:
+@router.get(
+    "",
+    response_model=ConfigResponse,
+    summary="[Admin only] Read fee and limit configuration",
+    description=(
+        "Admin-only endpoint. Returns the current fee rules and payment limits from /config."
+    ),
+    operation_id="admin_read_config",
+    responses=error_responses(401, 403),
+)
+def read_config(_principal: Principal = Depends(require_admin)) -> ConfigResponse:
     config = get_config()
-    return {
-        "fees": dict(config.section("fees")),
-        "limits": dict(config.section("limits")),
-    }
+    return ConfigResponse(
+        fees=dict(config.section("fees")),
+        limits=dict(config.section("limits")),
+    )
 
 
-@router.patch("/limits")
+@router.patch(
+    "/limits",
+    response_model=LimitsResponse,
+    summary="[Admin only] Update payment limits",
+    description=(
+        "Admin-only endpoint. Validates the new limits, writes limits.yaml atomically, "
+        "reloads the runtime and writes an audit record. Invalid or reversed ranges return 422."
+    ),
+    operation_id="admin_update_limits",
+    responses=error_responses(401, 403, 422),
+)
 def update_limits(
     request: LimitsUpdate,
-    _actor: str = Depends(require_admin_token),
+    _principal: Principal = Depends(require_admin),
     session: Session = Depends(get_db_session),
-) -> dict[str, Any]:
+) -> LimitsResponse:
     config = get_config()
     limits = deepcopy(dict(config.section("limits")))
     if request.single_payment is not None:
@@ -133,15 +255,26 @@ def update_limits(
     update_yaml_section("limits.yaml", "limits", limits)
     record_audit(session, actor="admin", reason="Limit configuration updated")
     session.commit()
-    return dict(get_config().section("limits"))
+    return LimitsResponse(**dict(get_config().section("limits")))
 
 
-@router.patch("/fees")
+@router.patch(
+    "/fees",
+    response_model=FeesResponse,
+    summary="[Admin only] Update fee rules",
+    description=(
+        "Admin-only endpoint. Validates fee rules, promotion dates and commission rate, "
+        "writes fees.yaml atomically, reloads the runtime and writes an audit record. "
+        "Invalid rules return 422."
+    ),
+    operation_id="admin_update_fees",
+    responses=error_responses(401, 403, 422),
+)
 def update_fees(
     request: FeesUpdate,
-    _actor: str = Depends(require_admin_token),
+    _principal: Principal = Depends(require_admin),
     session: Session = Depends(get_db_session),
-) -> dict[str, Any]:
+) -> FeesResponse:
     config = get_config()
     fees = deepcopy(dict(config.section("fees")))
     if request.rules is not None:
@@ -188,4 +321,4 @@ def update_fees(
     update_yaml_section("fees.yaml", "fees", fees)
     record_audit(session, actor="admin", reason="Fee configuration updated")
     session.commit()
-    return dict(get_config().section("fees"))
+    return FeesResponse(**dict(get_config().section("fees")))

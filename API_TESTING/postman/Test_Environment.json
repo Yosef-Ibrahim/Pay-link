@@ -7,8 +7,43 @@
       "enabled": true
     },
     {
+      "key": "user_name",
+      "value": "Ahmed Hassan",
+      "enabled": true
+    },
+    {
+      "key": "user_mobile",
+      "value": "01012345678",
+      "enabled": true
+    },
+    {
+      "key": "user_password",
+      "value": "Strong#Pass1",
+      "enabled": true
+    },
+    {
+      "key": "admin_name",
+      "value": "admin",
+      "enabled": true
+    },
+    {
+      "key": "admin_password",
+      "value": "replace-with-ADMIN_PASSWORD",
+      "enabled": true
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "enabled": true
+    },
+    {
       "key": "admin_token",
-      "value": "replace-with-PAYLINK_ADMIN_TOKEN",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "idempotency_key",
+      "value": "pay-test-001",
       "enabled": true
     },
     {
@@ -32,12 +67,32 @@
       "enabled": true
     },
     {
+      "key": "adapter_key",
+      "value": "electroco",
+      "enabled": true
+    },
+    {
+      "key": "biller_key",
+      "value": "electroco",
+      "enabled": true
+    },
+    {
       "key": "payment_reference",
       "value": "",
       "enabled": true
     },
     {
       "key": "biller_reference",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "refund_request_id",
+      "value": "",
+      "enabled": true
+    },
+    {
+      "key": "reconciliation_run_id",
       "value": "",
       "enabled": true
     },

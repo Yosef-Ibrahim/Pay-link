@@ -17,7 +17,8 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-Change the local passwords in `.env` before you share a machine. Compose starts
+Change the local passwords, `ADMIN_PASSWORD` and `JWT_SECRET` in `.env` before you
+share a machine or deploy. Compose starts
 PostgreSQL, the API, three mock billers (ElectroCo, AquaCo, TopUpNet) and three
 workers (`worker-notifications`, `worker-reconciliation`, `worker-requery`).
 The API container applies the Alembic migrations (including
@@ -28,7 +29,9 @@ after the API is healthy.
 
 - API health: <http://localhost:8000/health> -> `{"status":"ok"}`
 - API and database readiness: <http://localhost:8000/ready> -> `{"status":"ready","database":"ok"}`
-- Interactive API documentation: <http://localhost:8000/docs>
+- Swagger UI: <http://localhost:8000/docs> (ReDoc: <http://localhost:8000/redoc>)
+  - Click **Authorize**, enter your account name as username and password, then try protected endpoints.
+  - Docs are enabled in dev; set `PAYLINK_DOCS_ENABLED=false` (or `docs.enabled: false` in `config/api.yaml`) in production.
 - Small CLI client (health, billers, inquire, pay, payment, daily-report):
   `PYTHONPATH=src python -m paylink.cli --help`
 
@@ -63,6 +66,8 @@ Every number lives in `/config` as YAML. Nothing is written in code.
 | `config/billers.yaml` | one entry per biller: adapter kind, base URL env name, ElectroCo version |
 | `config/reconciliation.yaml` | paid and failed status words in settlement files |
 | `config/events.yaml` | event worker poll interval and batch size |
+| `config/auth.yaml` | password rules, accepted mobile pattern, token lifetime, login lockout |
+| `config/api.yaml` | API title, version, description, contact, docs URLs and enable flag |
 
 `paylink/config.py` loads the folder and fails at startup if a value is missing.
 In Compose the `./config` folder is bind-mounted into the API (read-write) and
@@ -72,16 +77,44 @@ workers (read-only), so admin changes persist on the host.
 file atomically and audit the change. A fingerprint check reloads the config
 and rebuilds the runtime without restarting the containers (FR-24).
 
+## Required environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection URL |
+| `ADMIN_NAME` | Admin account name seeded at startup |
+| `ADMIN_PASSWORD` | Admin password (stored hashed, never plain in the database) |
+| `JWT_SECRET` | Signing secret for Bearer JWTs; missing or default values stop startup |
+| `TOKEN_EXPIRY_MINUTES` | Optional token lifetime in minutes (defaults to `config/auth.yaml`) |
+| `PAYLINK_DOCS_ENABLED` | Optional `true`/`false` switch for Swagger, ReDoc and openapi.json |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local Compose PostgreSQL settings |
+| `ELECTROCO_V2_SIGNING_SECRET` | ElectroCo v2 signing secret |
+
+The app refuses to start when `ADMIN_NAME`, `ADMIN_PASSWORD` or `JWT_SECRET` is
+missing, or when `JWT_SECRET` is a known default. `.env` is in `.gitignore` and
+is never committed; `.env.example` lists every required variable.
+
 ## Authentication and transaction ownership
 
-Production customer and agent APIs use HMAC-SHA256 bearer tokens signed by
-`PAYLINK_CUSTOMER_TOKEN_SECRET`. A token payload contains `sub`, `role`, and
-`exp`. Customer routes verify that `sub` matches the customer or wallet owner;
-agent refunds verify that the agent owns or is linked to the transaction.
+Public endpoints are `POST /auth/register`, `POST /auth/login`, `GET /health`,
+`GET /ready`, dev docs, and internal biller callbacks (marked `[Internal]` in
+OpenAPI because biller servers do not hold user tokens).
 
-When `PAYLINK_CUSTOMER_TOKEN_SECRET` is unset, the course-demo mode remains
-open for backward compatibility. This is not a production authentication mode.
-Set a strong secret before exposing the API publicly.
+Registration takes name, mobile number and password, hashes the password with
+Argon2id and a per-password salt, gives the new user the `basic` role, and opens
+a wallet automatically through the wallet module. Login takes name and password
+and returns a Bearer JWT containing the user id, role and expiry. Unknown name
+and wrong password return the same generic `401`; repeated failures lock the
+name/IP temporarily and return `429`.
+
+Every other endpoint requires `Authorization: Bearer <token>`. Users can access
+only their own customer record, wallet, payments, refunds and history; admin
+can access admin endpoints and any user resource. Payments, holds, captures and
+refunds are tied to the token user id, not to a user id sent in the body.
+Password hashes are never returned by any endpoint.
+
+Admin logs in through `POST /auth/login` with `ADMIN_NAME` and `ADMIN_PASSWORD`.
+At startup the admin is seeded or updated from those environment variables.
 
 ## Exact limits and counting rules
 
@@ -122,7 +155,8 @@ One folder per module; modules talk through interfaces and events only.
 | P2 Biller Catalog + Integration | `src/paylink/modules/biller_catalog`, `biller_integration` | Adapter + Factory |
 | P3 Payment Processing + Fraud | `src/paylink/modules/payment_processing` | State + Chain of Responsibility |
 | P4 Notifications + Reconciliation | `src/paylink/modules/notifications`, `reconciliation` | Observer + event bus |
-| Shared | `src/paylink/config.py`, `config_api.py`, `events.py`, `outbox.py`, `worker.py`, `audit.py`, `runtime.py`, `auth.py`, `deps.py`, `cli.py` | — |
+| Auth | `src/paylink/modules/auth` | Service + JWT/role dependency |
+| Shared | `src/paylink/config.py`, `config_api.py`, `events.py`, `outbox.py`, `worker.py`, `audit.py`, `runtime.py`, `auth.py`, `security.py`, `api_docs.py`, `deps.py`, `cli.py` | — |
 
 Hard case tests: `tests/test_payment_flow.py` (1, 2, 3, 6), `tests/test_wallet.py`
 (4), `tests/test_notifications.py` (5), `tests/test_reconciliation.py` (7),
@@ -132,7 +166,8 @@ Hard case tests: `tests/test_payment_flow.py` (1, 2, 3, 6), `tests/test_wallet.p
 
 | Method and path | Purpose |
 |---|---|
-| `POST /customers`, `POST /customers/{id}/verification` | register, upgrade to verified |
+| `POST /auth/register`, `POST /auth/login` | public registration and login (Bearer JWT) |
+| `POST /customers`, `POST /customers/{id}/verification` | admin create bare customer, upgrade to verified |
 | `POST /wallets`, `GET /wallets/{id}`, `POST /wallets/{id}/top-ups`, `GET /wallets/{id}/ledger` | wallet and ledger (entries include `created_at` and `description`) |
 | `GET /billers`, `GET /billers/{key}`, `/admin/billers...`, `/admin/services/{id}` | biller catalog (seeded with ElectroCo, AquaCo, TopUpNet) |
 | `POST /inquiries` | bill amount, fee and total before paying |
@@ -145,7 +180,10 @@ Hard case tests: `tests/test_payment_flow.py` (1, 2, 3, 6), `tests/test_wallet.p
 | `GET /admin/config`, `PATCH /admin/config/fees`, `PATCH /admin/config/limits` | admin fee/limit changes without redeploy (FR-24) |
 | `GET /admin/reports/daily?date=YYYY-MM-DD` | daily totals: payments, fees, commissions, per-biller failures (FR-28) |
 
-Admin routes need the `X-Admin-Token` header (value from `PAYLINK_ADMIN_TOKEN`).
+All routes except `/auth/register`, `/auth/login`, `/health`, `/ready` and internal
+biller callbacks need `Authorization: Bearer <token>`. Admin routes need an admin
+login token from `POST /auth/login`. Full endpoint table: `docs/endpoints.md`;
+curl examples and Swagger steps: `docs/API_TESTING.md`.
 
 ## Tests
 
@@ -166,6 +204,10 @@ Unit tests use SQLite and need no server. The PostgreSQL integration tests in
 - `docs/adr/0004-architecture-style.md` — hexagonal modular monolith
 - `docs/adr/0005-module-communication.md` — service layer + outbox event bus with worker consumers
 - `docs/adr/0006-data-ownership.md` — one database, one owner per table
+- `docs/adr/0007-authentication.md` — Argon2id, JWT, name login, admin seeding
+- `docs/endpoints.md` — endpoint list with auth and roles
+- `docs/API_TESTING.md` — curl and Swagger testing guide
+- `docs/openapi.json` — exported OpenAPI schema
 - `docs/patterns.md` — five patterns: problem, code before, AI prompt and critique, final code, folder, map
 - `docs/non-functional-requirements.md` — measured NFR results
 - `docs/quality-analysis.md` — one-page performance, resilience and modifiability analysis
