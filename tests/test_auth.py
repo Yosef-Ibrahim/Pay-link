@@ -278,9 +278,7 @@ def test_login_locks_out_after_repeated_failures(
             },
         }
     )
-    monkeypatch.setattr(
-        "paylink.modules.auth.service.get_config", lambda: lockout_config
-    )
+    monkeypatch.setattr("paylink.modules.auth.service.get_config", lambda: lockout_config)
     _register(api)
     for _ in range(5):
         assert _login(api, USER["name"], "Wrong#Pass9").status_code == 401
