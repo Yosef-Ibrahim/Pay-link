@@ -151,7 +151,9 @@ jobs:
           POSTGRES_USER: paylink
           POSTGRES_PASSWORD: ci-only-password
           DATABASE_URL: postgresql+psycopg://paylink:ci-only-password@db:5432/paylink
-          PAYLINK_ADMIN_TOKEN: ci-only-admin-token
+          ADMIN_NAME: admin
+          ADMIN_PASSWORD: ci-only-admin-password-Change1
+          JWT_SECRET: ci-only-jwt-secret-0123456789abcdef
           ELECTROCO_V2_SIGNING_SECRET: ci-only-signing-secret
         run: docker compose config --quiet
 
@@ -173,7 +175,9 @@ jobs:
       POSTGRES_USER: paylink
       POSTGRES_PASSWORD: ci-only-password
       DATABASE_URL: postgresql+psycopg://paylink:ci-only-password@db:5432/paylink
-      PAYLINK_ADMIN_TOKEN: ci-only-admin-token
+      ADMIN_NAME: admin
+      ADMIN_PASSWORD: ci-only-admin-password-Change1
+      JWT_SECRET: ci-only-jwt-secret-0123456789abcdef
       ELECTROCO_V2_SIGNING_SECRET: ci-only-signing-secret
     steps:
       - name: Check out repository
@@ -199,7 +203,11 @@ jobs:
 
       - name: Smoke-check the seeded biller catalog
         run: |
-          curl -fsS http://127.0.0.1:8000/billers > billers.json
+          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"name\":\"$ADMIN_NAME\",\"password\":\"$ADMIN_PASSWORD\"}" \
+            | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/billers > billers.json
           python - <<'PY'
           import json
           from pathlib import Path
