@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from paylink.config import Config, get_config
@@ -196,12 +198,9 @@ class AuthService:
         self._session.flush()
 
 
-def seed_admin(session: Session, *, config: Config | None = None) -> UserRecord:
-    """Create or update the admin account from ADMIN_NAME and ADMIN_PASSWORD."""
-    loaded = config or get_config()
-    name, password = require_admin_credentials()
+def _seed_admin_once(session: Session, name: str, password: str, config: Config) -> UserRecord:
     normalized_name = normalize_name(name)
-    admin_role = str(loaded.value("auth.admin_role"))
+    admin_role = str(config.value("auth.admin_role"))
     user = session.scalar(select(UserRecord).where(UserRecord.name_normalized == normalized_name))
     if user is None:
         user = UserRecord(
@@ -230,6 +229,26 @@ def seed_admin(session: Session, *, config: Config | None = None) -> UserRecord:
         wallets.open_wallet(owner_type="customer", owner_id=user.id)
     session.commit()
     return user
+
+
+def seed_admin(session: Session, *, config: Config | None = None) -> UserRecord:
+    """Create or update the admin account from ADMIN_NAME and ADMIN_PASSWORD.
+
+    Several API workers start together. If another worker inserts the admin first,
+    the unique-name violation is caught and the row is re-read and updated.
+    """
+    loaded = config or get_config()
+    name, password = require_admin_credentials()
+    attempts = 5
+    for attempt in range(attempts):
+        try:
+            return _seed_admin_once(session, name, password, loaded)
+        except IntegrityError:
+            session.rollback()
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.1 * (attempt + 1))
+    raise StartupConfigError("Admin account could not be seeded")
 
 
 def bootstrap_startup(

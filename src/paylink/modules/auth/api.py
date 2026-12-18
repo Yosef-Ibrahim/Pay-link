@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import parse_qs
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -248,10 +249,13 @@ async def _read_login_payload(request: Request) -> tuple[str, str]:
             raise HTTPException(status_code=422, detail="Invalid JSON body")
         name = payload.get("name")
         password = payload.get("password")
+    elif content_type.startswith("application/x-www-form-urlencoded"):
+        encoded = (await request.body()).decode("utf-8", errors="replace")
+        fields = parse_qs(encoded, keep_blank_values=True)
+        name = (fields.get("username") or fields.get("name") or [None])[0]
+        password = (fields.get("password") or [None])[0]
     else:
-        form = await request.form()
-        name = form.get("username") or form.get("name")
-        password = form.get("password")
+        raise HTTPException(status_code=422, detail="Unsupported login content type")
     if not isinstance(name, str) or not name.strip() or not isinstance(password, str):
         raise HTTPException(status_code=422, detail="name and password are required")
     if len(name) > int(_NAME["max_length"]) or len(password) > int(_PASSWORD["max_length"]):

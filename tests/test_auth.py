@@ -231,6 +231,28 @@ def test_login_returns_jwt_with_user_id_and_role(api: SimpleNamespace) -> None:
     assert decoded["exp"] > decoded["iat"]
 
 
+def test_login_accepts_oauth2_form_fields_for_swagger_authorize(
+    api: SimpleNamespace,
+) -> None:
+    registered = _register(api).json()
+
+    response = api.client.post(
+        "/auth/login",
+        data={"username": USER["name"], "password": USER["password"]},
+    )
+
+    assert response.status_code == 200
+    token = response.json()["access_token"]
+    assert token
+    assert (
+        api.client.get(
+            f"/wallets/{registered['wallet_id']}",
+            headers={"Authorization": f"Bearer {token}"},
+        ).status_code
+        == 200
+    )
+
+
 def test_login_wrong_password_and_unknown_name_return_the_same_401(
     api: SimpleNamespace,
 ) -> None:
@@ -292,6 +314,30 @@ def test_admin_is_seeded_from_env_and_password_change_updates_hash(
         assert admin.id == first_id
         assert verify_password(admin.password_hash, "NewAdmin#Pass456")
         assert not verify_password(admin.password_hash, ADMIN_PASSWORD)
+
+
+def test_seed_admin_recovers_when_another_worker_inserted_first(
+    api: SimpleNamespace, config: Config
+) -> None:
+    class StaleFirstRead:
+        def __init__(self, inner: Session) -> None:
+            self.inner = inner
+            self.reads = 0
+
+        def scalar(self, *args: object, **kwargs: object) -> object:
+            self.reads += 1
+            if self.reads == 1:
+                return None
+            return self.inner.scalar(*args, **kwargs)
+
+        def __getattr__(self, name: str) -> object:
+            return getattr(self.inner, name)
+
+    with api.factory() as session:
+        wrapped = StaleFirstRead(session)
+        admin = seed_admin(wrapped, config=config)  # type: ignore[arg-type]
+        assert admin.role == "admin"
+        assert wrapped.reads >= 2
 
 
 @pytest.mark.parametrize("missing", ["ADMIN_NAME", "ADMIN_PASSWORD", "JWT_SECRET"])
