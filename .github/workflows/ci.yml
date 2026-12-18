@@ -3,12 +3,10 @@ name: CI
 on:
   push:
     branches:
-      - main
-      - kareemahme999
+      - "**"
   pull_request:
     branches:
-      - main
-      - kareemahme999
+      - "**"
   workflow_dispatch:
 
 permissions:
@@ -206,9 +204,9 @@ jobs:
           TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/auth/login \
             -H 'Content-Type: application/json' \
             -d "{\"name\":\"$ADMIN_NAME\",\"password\":\"$ADMIN_PASSWORD\"}" \
-            | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
           curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/billers > billers.json
-          python - <<'PY'
+          python3 - <<'PY'
           import json
           from pathlib import Path
 
