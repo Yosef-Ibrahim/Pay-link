@@ -60,10 +60,12 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         assert {"biller_key", "biller_reference"} <= payment_columns
         assert "blocked_until" in {column["name"] for column in inspector.get_columns("customers")}
         assert "body" in {column["name"] for column in inspector.get_columns("notifications")}
+        refund_columns = {column["name"] for column in inspector.get_columns("refund_requests")}
+        assert {"requested_by_customer_id", "requested_by_agent_id", "amount"} <= refund_columns
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0005_seed_catalog"
+                == "0006_limits_refund"
             )
             adapter_keys = {
                 row[0]
@@ -94,7 +96,7 @@ def test_phase2_migration_upgrades_and_downgrades_temporary_database(
         with engine.connect() as connection:
             assert (
                 connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-                == "0005_seed_catalog"
+                == "0006_limits_refund"
             )
     finally:
         engine.dispose()

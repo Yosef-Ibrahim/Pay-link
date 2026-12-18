@@ -23,6 +23,10 @@ class PaymentRecord(Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_payments_amount_positive"),
+        CheckConstraint(
+            "amount >= 5.00 AND amount <= 10000.00",
+            name="ck_payments_amount_assignment_limits",
+        ),
         CheckConstraint("fee >= 0", name="ck_payments_fee_nonnegative"),
     )
 

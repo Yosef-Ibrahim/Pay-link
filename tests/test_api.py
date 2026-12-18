@@ -14,6 +14,7 @@ from sqlalchemy.pool import StaticPool
 
 import paylink.models  # noqa: F401  (registers every table)
 from paylink.audit import AuditRecord
+from paylink.auth import make_principal_token
 from paylink.config import Config
 from paylink.database import Base, get_db_session
 from paylink.deps import get_runtime
@@ -502,3 +503,111 @@ def test_admin_catalog_and_reconciliation_actions_are_audited(api: SimpleNamespa
     assert any(reason.startswith("Biller created: electroco") for reason in reasons)
     assert any(reason.startswith("Service created: electroco/") for reason in reasons)
     assert "Settlement run started: electroco" in reasons
+
+
+def test_customer_authentication_and_transaction_ownership(
+    api: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = _setup(api)
+    monkeypatch.setenv("PAYLINK_CUSTOMER_TOKEN_SECRET", "test-customer-secret")
+    customer_id, wallet_id, _ = ids
+    token = make_principal_token(customer_id, "customer", secret="test-customer-secret")
+    bearer = {"Authorization": f"Bearer {token}"}
+
+    assert api.client.get(f"/customers/{customer_id}", headers=bearer).status_code == 200
+    assert api.client.get(f"/wallets/{wallet_id}", headers=bearer).status_code == 200
+    assert api.client.get("/payments/PL-NOT-FOUND", headers=bearer).status_code == 404
+
+    other = api.client.post("/customers", json={}).json()
+    assert (
+        api.client.get(
+            f"/customers/{other['id']}",
+            headers=bearer,
+        ).status_code
+        == 403
+    )
+    assert api.client.get(f"/customers/{customer_id}").status_code == 401
+
+    expired = make_principal_token(
+        customer_id,
+        "customer",
+        secret="test-customer-secret",
+        ttl_seconds=-1,
+    )
+    assert (
+        api.client.get(
+            f"/customers/{customer_id}",
+            headers={"Authorization": f"Bearer {expired}"},
+        ).status_code
+        == 401
+    )
+
+
+def test_agent_refund_requires_relationship_and_rejects_invalid_amount(
+    api: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = _setup(api)
+    monkeypatch.setenv("PAYLINK_CUSTOMER_TOKEN_SECRET", "test-customer-secret")
+    customer_id, _, service_id = ids
+
+    agent_response = api.client.post(
+        "/admin/agents",
+        headers=_admin(),
+    )
+    assert agent_response.status_code == 201
+    agent_id = UUID(agent_response.json()["id"])
+    agent_wallet = api.client.post(
+        "/wallets",
+        json={"owner_type": "agent", "owner_id": str(agent_id)},
+    ).json()
+    assert (
+        api.client.post(
+            f"/wallets/{agent_wallet['id']}/top-ups",
+            json={"amount": "500.00"},
+        ).status_code
+        == 201
+    )
+
+    agent_token = make_principal_token(
+        agent_id,
+        "agent",
+        secret="test-customer-secret",
+    )
+    payment_response = api.client.post(
+        "/payments",
+        headers={"Authorization": f"Bearer {agent_token}"},
+        json={
+            "customer_id": str(customer_id),
+            "service_id": str(service_id),
+            "amount": "100.00",
+            "customer_inputs": {"meter_number": "12345"},
+            "agent_id": str(agent_id),
+        },
+    )
+    assert payment_response.status_code == 201
+    assert payment_response.json()["state"] == "completed"
+    reference = payment_response.json()["reference"]
+
+    invalid = api.client.post(
+        f"/payments/{reference}/refund-requests",
+        headers={"Authorization": f"Bearer {agent_token}"},
+        json={"reason": "Too large", "agent_id": str(agent_id), "amount": "999999.00"},
+    )
+    assert invalid.status_code == 422
+
+    partial = api.client.post(
+        f"/payments/{reference}/refund-requests",
+        headers={"Authorization": f"Bearer {agent_token}"},
+        json={"reason": "Partial refund", "agent_id": str(agent_id), "amount": "50.00"},
+    )
+    assert partial.status_code == 201
+    assert partial.json()["amount"] == "50.00"
+
+    duplicate = api.client.post(
+        f"/payments/{reference}/refund-requests",
+        headers={"Authorization": f"Bearer {agent_token}"},
+        json={"reason": "Duplicate", "agent_id": str(agent_id)},
+    )
+    assert duplicate.status_code == 409

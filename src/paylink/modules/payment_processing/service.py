@@ -163,7 +163,9 @@ class PaymentService:
                 return self.view(stored, "Repeated request: original result returned")
 
         now = self._clock()
-        customer = self._session.get(CustomerRecord, new.customer_id)
+        customer = self._session.scalar(
+            select(CustomerRecord).where(CustomerRecord.id == new.customer_id).with_for_update()
+        )
         if customer is None:
             raise CustomerNotFound("Customer not found")
         service = self._session.get(BillerServiceRecord, new.service_id)
@@ -173,6 +175,27 @@ class PaymentService:
         if biller is None or not biller.active:
             raise ServiceNotAvailable("Biller is not available")
         self._check_inputs(service, new.customer_inputs)
+
+        minimum = self._config.decimal("limits.single_payment.minimum")
+        maximum = self._config.decimal("limits.single_payment.maximum")
+        if new.amount < minimum:
+            return PaymentView(
+                id=uuid4(),
+                reference=f"PL-{uuid4().hex[:12].upper()}",
+                state=PaymentState.REJECTED,
+                amount=new.amount,
+                fee=Decimal("0.00"),
+                reason=f"Amount is below the single payment minimum of {minimum} EGP",
+            )
+        if new.amount > maximum:
+            return PaymentView(
+                id=uuid4(),
+                reference=f"PL-{uuid4().hex[:12].upper()}",
+                state=PaymentState.REJECTED,
+                amount=new.amount,
+                fee=Decimal("0.00"),
+                reason=f"Amount is above the single payment maximum of {maximum} EGP",
+            )
 
         quote = self._fees.quote(biller.adapter_key, new.amount, at=now)
         payment = PaymentRecord(
@@ -321,23 +344,29 @@ class PaymentService:
     ) -> PaymentContext:
         window_seconds = self._config.integer("fraud.velocity.window_seconds")
         window_start = now - timedelta(seconds=window_seconds)
-        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        counted = (
+        utc_now = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+        utc_now = utc_now.astimezone(UTC)
+        day_start = utc_now.replace(hour=0, minute=0, second=0, microsecond=0)
+        recent_counted = (
             PaymentRecord.customer_id == customer.id,
             PaymentRecord.id != payment_id,
-            PaymentRecord.state != PaymentState.REJECTED,
         )
         recent = (
             self._session.scalar(
                 select(func.count())
                 .select_from(PaymentRecord)
-                .where(*counted, PaymentRecord.created_at >= window_start)
+                .where(*recent_counted, PaymentRecord.created_at >= window_start)
             )
             or 0
         )
+        daily_counted = (
+            PaymentRecord.customer_id == customer.id,
+            PaymentRecord.id != payment_id,
+            PaymentRecord.state != PaymentState.REJECTED,
+        )
         daily_total = self._session.scalar(
             select(func.coalesce(func.sum(PaymentRecord.amount), 0)).where(
-                *counted, PaymentRecord.created_at >= day_start
+                *daily_counted, PaymentRecord.created_at >= day_start
             )
         )
         return PaymentContext(

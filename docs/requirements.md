@@ -106,3 +106,19 @@ During requirements analysis and AI-assisted reviews, the team identified edge c
 ## Implementation status
 
 The requirements pack above is the Phase 1 baseline. Phase 2 implements every functional module and operational feature: accounts/wallets, fee engine and commission, biller catalog (seeded on a fresh database), three biller adapters and mocks, payment state machine with fraud checks, idempotency, outbox event bus with notification/reconciliation/re-query workers, admin agents/config/daily-report routes, reconciliation, refunds and the CLI client. All six selected non-functional requirements have measured results in [`non-functional-requirements.md`](non-functional-requirements.md). See [`architecture.md`](architecture.md) for the as-built design and [`../PROGRESS.md`](../PROGRESS.md) for the task checklist.
+
+## Implemented counting and authorization clarifications
+
+- Transaction limits are exact and inclusive: 5.00–10,000.00 EGP per payment,
+  5,000.00 EGP per UTC day for basic accounts, and 30,000.00 EGP per UTC day
+  for verified accounts.
+- Daily totals include submitted, pending, completed, failed, unknown and
+  refunded payments. Rejected payments are excluded. Refunded and partially
+  refunded payments do not reduce their original payment amount in the daily
+  total.
+- Velocity counts submissions after initial payload validation within a rolling
+  60-second UTC window. More than five submissions trigger a 10-minute block.
+- Customer and agent resources may be authenticated with signed bearer tokens
+  when `PAYLINK_CUSTOMER_TOKEN_SECRET` is configured. Agent refunds require the
+  refunding agent to match `payment.agent_id`. Support approval remains
+  protected by the existing admin token.
